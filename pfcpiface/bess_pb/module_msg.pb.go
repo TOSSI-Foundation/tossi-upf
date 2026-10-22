@@ -1958,7 +1958,7 @@ func (x *WildcardMatchCommandSetDefaultGateArg) GetGate() uint64 {
 // The module ACL creates an access control module which by default blocks all
 // traffic, unless it contains a rule which specifies otherwise. Examples of ACL
 // can be found in
-// [acl.bess](https://github.com/omec-project/bess/blob/master/bessctl/conf/samples/acl.bess)
+// [acl.bess](bess/bessctl/conf/samples/acl.bess)
 //
 // __Input Gates__: 1
 // __Output Gates__: 1
@@ -2276,7 +2276,7 @@ func (*EtherEncapArg) Descriptor() ([]byte, []int) {
 // using the function `ExactMatch.add(...)` Fields may be stored either in the
 // packet data or its metadata attributes. An example script using the
 // ExactMatch code is found in
-// [`bess/bessctl/conf/samples/exactmatch.bess`](https://github.com/omec-project/bess/blob/master/bessctl/conf/samples/exactmatch.bess).
+// [`bess/bessctl/conf/samples/exactmatch.bess`](bess/bessctl/conf/samples/exactmatch.bess).
 //
 // __Input Gates__: 1
 // __Output Gates__: many (configurable)
@@ -2629,7 +2629,7 @@ func (x *GenericDecapArg) GetBytes() uint64 {
 //
 // where the 2-byte `<xx> <xx>` comes from the value of metadata attribute
 // `'foo'` for each packet. An example script using GenericEncap is in
-// [`bess/bessctl/conf/samples/generic_encap.bess`](https://github.com/omec-project/bess/blob/master/bessctl/conf/samples/generic_encap.bess).
+// [`bess/bessctl/conf/samples/generic_encap.bess`](bess/bessctl/conf/samples/generic_encap.bess).
 //
 // __Input Gates__: 1
 // __Output Gates__: 1
@@ -2961,7 +2961,7 @@ func (*MACSwapArg) Descriptor() ([]byte, []int) {
 // it has been for each packet it received since it was timestamped. This module
 // is somewhat experimental and undergoing various changes. There is a test for
 // the the Measure module in
-// [`bessctl/module_tests/timestamp.py`](https://github.com/omec-project/bess/blob/master/bessctl/module_tests/timestamp.py).
+// [`bessctl/module_tests/timestamp.py`](bess/bessctl/module_tests/timestamp.py).
 //
 // __Input Gates__: 1
 // __Output Gates__: 1
@@ -3190,7 +3190,7 @@ func (x *MetadataTestArg) GetUpdate() map[string]int64 {
 // and destination addresses for packets on the reverse direction.
 // L3/L4 checksums are updated correspondingly.
 // To see an example of NAT in use, see:
-// [`bess/bessctl/conf/samples/nat.bess`](https://github.com/omec-project/bess/blob/master/bessctl/conf/samples/nat.bess)
+// [`bess/bessctl/conf/samples/nat.bess`](bess/bessctl/conf/samples/nat.bess)
 //
 // Currently only supports TCP/UDP/ICMP.
 // Note that address/port in packet payload (e.g., FTP) are NOT translated.
@@ -3248,7 +3248,7 @@ func (x *NATArg) GetExtAddrs() []*NATArg_ExternalAddress {
 // IPv4 addresses. No port number is translated.
 // L3/L4 checksums are updated correspondingly.
 // To see an example of NAT in use, see:
-// [`bess/bessctl/conf/samples/nat.bess`](https://github.com/omec-project/bess/blob/master/bessctl/conf/samples/nat.bess)
+// [`bess/bessctl/conf/samples/nat.bess`](bess/bessctl/conf/samples/nat.bess)
 //
 // Forward direction (from input gate 0 to output gate 0):
 //   - Source IP address is updated, from internal to external address.
@@ -4173,7 +4173,7 @@ func (x *ReplicateCommandSetGatesArg) GetGates() []int64 {
 // *
 // The SetMetadata module adds metadata attributes to packets, which are not
 // stored or sent out with packet data. For examples of SetMetadata use, see
-// [`bess/bessctl/conf/attr_match.bess`](https://github.com/omec-project/bess/blob/master/bessctl/conf/metadata/attr_match.bess)
+// [`bess/bessctl/conf/attr_match.bess`](bess/bessctl/conf/metadata/attr_match.bess)
 //
 // __Input Gates__: 1
 // __Output Gates__: 1
@@ -5494,7 +5494,7 @@ func (x *VXLANEncapArg) GetDstport() uint64 {
 // default gate. WildcardMatch is initialized with the fields it should inspect
 // over, rules are added via the `add(...)` function. An example of
 // WildcardMatch is in
-// [`bess/bessctl/conf/samples/wildcardmatch.bess`](https://github.com/omec-project/bess/blob/master/bessctl/conf/samples/wildcardmatch.bess)
+// [`bess/bessctl/conf/samples/wildcardmatch.bess`](bess/bessctl/conf/samples/wildcardmatch.bess)
 //
 // __Input Gates__: 1
 // __Output Gates__: many (configurable)

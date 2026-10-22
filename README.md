@@ -5,7 +5,6 @@ Copyright 2019 Intel Corporation
 
 # UPF
 
-[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/omec-project/upf/badge)](https://scorecard.dev/viewer/?uri=github.com/omec-project/upf)
 
 This project implements a 4G/5G User Plane Function (UPF) compliant with 3GPP
 TS23.501. It follows the 3GPP Control and User Plane Separation (CUPS)
@@ -63,9 +62,7 @@ To build a selected image use `DOCKER_TARGETS`:
 DOCKER_TARGETS=pfcp make docker-build
 ```
 
-The latest Docker images are also published in the OMEC project's DockerHub
-registry: [upf-bess](https://hub.docker.com/r/omecproject/upf-bess),
-[upf-pfcp](https://hub.docker.com/r/omecproject/upf-pfcp).
+The images are named `tossi/upf-bess` and `tossi/upf-pfcp`.
 
 ### BESS-UPF Components
 
