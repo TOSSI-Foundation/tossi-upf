@@ -15,8 +15,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/omec-project/upf-epc/logger"
-	pb "github.com/omec-project/upf-epc/pfcpiface/bess_pb"
+	"github.com/Shiva-Marshall/tossi-upf/logger"
+	pb "github.com/Shiva-Marshall/tossi-upf/pfcpiface/bess_pb"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/wmnsk/go-pfcp/ie"
 	"google.golang.org/grpc"

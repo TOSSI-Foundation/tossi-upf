@@ -11,9 +11,9 @@ import (
 	"time"
 
 	"github.com/omec-project/pfcpsim/pkg/pfcpsim"
-	"github.com/omec-project/upf-epc/logger"
-	"github.com/omec-project/upf-epc/pfcpiface"
-	"github.com/omec-project/upf-epc/pkg/fake_bess"
+	"github.com/Shiva-Marshall/tossi-upf/logger"
+	"github.com/Shiva-Marshall/tossi-upf/pfcpiface"
+	"github.com/Shiva-Marshall/tossi-upf/pkg/fake_bess"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/wmnsk/go-pfcp/ie"
 	"go.uber.org/zap"

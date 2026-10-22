@@ -7,8 +7,8 @@ package main
 import (
 	"flag"
 
-	"github.com/omec-project/upf-epc/logger"
-	"github.com/omec-project/upf-epc/pfcpiface"
+	"github.com/Shiva-Marshall/tossi-upf/logger"
+	"github.com/Shiva-Marshall/tossi-upf/pfcpiface"
 	"go.uber.org/zap/zapcore"
 )
 

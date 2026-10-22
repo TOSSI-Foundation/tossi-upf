@@ -9,7 +9,7 @@ import (
 	"math"
 	"net/http"
 
-	"github.com/omec-project/upf-epc/logger"
+	"github.com/Shiva-Marshall/tossi-upf/logger"
 )
 
 // NetworkSlice ... Config received for slice rates and DNN.
