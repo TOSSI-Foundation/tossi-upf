@@ -6,7 +6,7 @@ package pfcpiface
 import (
 	"net/http"
 
-	"github.com/omec-project/upf-epc/logger"
+	"github.com/Shiva-Marshall/tossi-upf/logger"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 )

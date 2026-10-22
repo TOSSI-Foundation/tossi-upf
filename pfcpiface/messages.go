@@ -17,8 +17,8 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/omec-project/upf-epc/logger"
-	"github.com/omec-project/upf-epc/pfcpiface/metrics"
+	"github.com/Shiva-Marshall/tossi-upf/logger"
+	"github.com/Shiva-Marshall/tossi-upf/pfcpiface/metrics"
 	"github.com/wmnsk/go-pfcp/message"
 )
 

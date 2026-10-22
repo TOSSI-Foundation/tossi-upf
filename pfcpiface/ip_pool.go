@@ -9,7 +9,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/omec-project/upf-epc/logger"
+	"github.com/Shiva-Marshall/tossi-upf/logger"
 )
 
 type IPPool struct {

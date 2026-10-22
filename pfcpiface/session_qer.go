@@ -4,7 +4,7 @@
 package pfcpiface
 
 import (
-	"github.com/omec-project/upf-epc/logger"
+	"github.com/Shiva-Marshall/tossi-upf/logger"
 )
 
 type QosLevel uint8

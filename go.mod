@@ -1,4 +1,4 @@
-module github.com/omec-project/upf-epc
+module github.com/Shiva-Marshall/tossi-upf
 
 go 1.26.0
 
