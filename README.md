@@ -13,8 +13,7 @@ architecture, making use of the PFCP protocol for the communication between
 SMF (5G) / SPGW-C (4G) and UPF.
 
 This UPF implementation is actively used as part of the
-[Aether platform](https://opennetworking.org/aether/) in conjunction with the
-SD-Core mobile core control plane.
+TOSSI Core mobile core control plane.
 
 ### Table Of Contents
   * [Overview](#overview)
@@ -169,8 +168,7 @@ Before contributing, please follow these guidelines:
 
 ## Reach out to us through
 
-1. #sdcore-dev channel in [Aether Community Slack](https://aether5g-project.slack.com)
-2. Raise Github [issues](https://github.com/omec-project/upf/issues/new)
+Raise a GitHub issue in this repository.
 
 ## License
 

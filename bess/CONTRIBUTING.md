@@ -8,7 +8,6 @@ SPDX-License-Identifier: BSD-3-Clause
 Thank you for your interest in BESS!  We welcome new contributions.
 
 ## Contributor License Agreement
-We ask that all contributors agree to a contributor license agreement (CLA) found [here](https://cla.opennetworking.org/).
 
 ## Sending Patches
 You are welcome to [make a GitHub Pull Request](https://github.com/omec-project/bess/pulls) (PR) for new features and bug fixes.  All PRs will be reviewed to maintain high code quality. Everyone is welcome to join the process of reviewing code. Please understand that we may ask for further changes to your PRs to address any errors, coding style issues, etc.

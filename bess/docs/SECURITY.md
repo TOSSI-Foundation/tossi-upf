@@ -9,7 +9,7 @@ SPDX-License-Identifier: Apache-2.0
 If you discover a security vulnerability, please:
 
 1. **DO NOT** create a public GitHub issue
-2. Email us at: info@aetherproject.org
+2. Contact the TOSSI Core maintainers privately
 3. Include detailed information about the vulnerability
 4. Allow us reasonable time to address the issue before public disclosure
 
