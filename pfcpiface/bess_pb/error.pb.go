@@ -38,12 +38,11 @@
 package bess_pb
 
 import (
+	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
+	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
-
-	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
-	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 )
 
 const (
@@ -113,7 +112,7 @@ const file_error_proto_rawDesc = "" +
 	"\verror.proto\x12\abess.pb\"3\n" +
 	"\x05Error\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\x05R\x04code\x12\x16\n" +
-	"\x06errmsg\x18\x02 \x01(\tR\x06errmsgB3Z1github.com/omec-project/upf-epc/pfcpiface/bess_pbb\x06proto3"
+	"\x06errmsg\x18\x02 \x01(\tR\x06errmsgB7Z5github.com/Shiva-Marshall/tossi-upf/pfcpiface/bess_pbb\x06proto3"
 
 var (
 	file_error_proto_rawDescOnce sync.Once
@@ -127,12 +126,10 @@ func file_error_proto_rawDescGZIP() []byte {
 	return file_error_proto_rawDescData
 }
 
-var (
-	file_error_proto_msgTypes = make([]protoimpl.MessageInfo, 1)
-	file_error_proto_goTypes  = []any{
-		(*Error)(nil), // 0: bess.pb.Error
-	}
-)
+var file_error_proto_msgTypes = make([]protoimpl.MessageInfo, 1)
+var file_error_proto_goTypes = []any{
+	(*Error)(nil), // 0: bess.pb.Error
+}
 var file_error_proto_depIdxs = []int32{
 	0, // [0:0] is the sub-list for method output_type
 	0, // [0:0] is the sub-list for method input_type

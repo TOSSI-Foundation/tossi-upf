@@ -6,7 +6,7 @@ package pfcpiface
 import (
 	"fmt"
 
-	"github.com/omec-project/upf-epc/logger"
+	"github.com/Shiva-Marshall/tossi-upf/logger"
 	"github.com/wmnsk/go-pfcp/ie"
 )
 

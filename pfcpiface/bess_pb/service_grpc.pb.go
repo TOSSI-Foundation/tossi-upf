@@ -39,7 +39,6 @@ package bess_pb
 
 import (
 	context "context"
-
 	grpc "google.golang.org/grpc"
 	codes "google.golang.org/grpc/codes"
 	status "google.golang.org/grpc/status"
@@ -105,202 +104,202 @@ const (
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 type BESSControlClient interface {
-	// / Query version of bessd
+	/// Query version of bessd
 	GetVersion(ctx context.Context, in *EmptyRequest, opts ...grpc.CallOption) (*VersionResponse, error)
-	// / Reset the current packet processing datapath to the initial state.
-	// /
-	// / This command is identical to the following sequence:
-	// /   ResetModules()
-	// /   ResetPorts()
-	// /   ResetTcs()
-	// /   ResetWorkers()
-	// / As it clears everything, BESS should appear as if the daemon has freshly
-	// / started (if not, it is a bug; please report).
-	// /
-	// / NOTE: There should be no running worker to run this command.
+	/// Reset the current packet processing datapath to the initial state.
+	///
+	/// This command is identical to the following sequence:
+	///   ResetModules()
+	///   ResetPorts()
+	///   ResetTcs()
+	///   ResetWorkers()
+	/// As it clears everything, BESS should appear as if the daemon has freshly
+	/// started (if not, it is a bug; please report).
+	///
+	/// NOTE: There should be no running worker to run this command.
 	ResetAll(ctx context.Context, in *EmptyRequest, opts ...grpc.CallOption) (*EmptyResponse, error)
-	// / Terminate the BESS daemon.
-	// /
-	// / BESS daemon shuts off in a graceful manner. Note that this command is
-	// / "asynchronous": this command doesn't block until the BESS daemon has
-	// / shut off.
-	// /
-	// / NOTE: There should be no running worker to run this command.
-	// / FIXME: rename (e.g., Terminate)
+	/// Terminate the BESS daemon.
+	///
+	/// BESS daemon shuts off in a graceful manner. Note that this command is
+	/// "asynchronous": this command doesn't block until the BESS daemon has
+	/// shut off.
+	///
+	/// NOTE: There should be no running worker to run this command.
+	/// FIXME: rename (e.g., Terminate)
 	KillBess(ctx context.Context, in *EmptyRequest, opts ...grpc.CallOption) (*EmptyResponse, error)
-	// / Import a plugin
-	// /
-	// / At the moment plugins can only contain module types,
-	// / but might also support drivers/hooks/schedulers in the future.
+	/// Import a plugin
+	///
+	/// At the moment plugins can only contain module types,
+	/// but might also support drivers/hooks/schedulers in the future.
 	ImportPlugin(ctx context.Context, in *ImportPluginRequest, opts ...grpc.CallOption) (*EmptyResponse, error)
-	// / Unload a plugin
-	// /
-	// / At the moment plugins can only contain module types,
-	// / but might also support drivers/hooks/schedulers in the future.
+	/// Unload a plugin
+	///
+	/// At the moment plugins can only contain module types,
+	/// but might also support drivers/hooks/schedulers in the future.
 	UnloadPlugin(ctx context.Context, in *UnloadPluginRequest, opts ...grpc.CallOption) (*EmptyResponse, error)
-	// / List imported plugins
-	// /
-	// / At the moment plugins can only contain module types,
-	// / but might also support drivers/hooks/schedulers in the future.
+	/// List imported plugins
+	///
+	/// At the moment plugins can only contain module types,
+	/// but might also support drivers/hooks/schedulers in the future.
 	ListPlugins(ctx context.Context, in *EmptyRequest, opts ...grpc.CallOption) (*ListPluginsResponse, error)
-	// / Pause all running workers temporarily
-	// /
-	// / Some RPC commands to BESS or individual modules/ports require that
-	// / threads must be inactive, to avoid race conditions.
-	// / For such commands, use PauseALl at the beginning and ResumeAll at the end.
-	// /  PauseAll()
-	// /   SomeCommand1()
-	// /   SomeCommand2()
-	// /   ...
-	// /  ResumeAll()
-	// / Keep the duration as short as possible, to avoid packet drops.
+	/// Pause all running workers temporarily
+	///
+	/// Some RPC commands to BESS or individual modules/ports require that
+	/// threads must be inactive, to avoid race conditions.
+	/// For such commands, use PauseALl at the beginning and ResumeAll at the end.
+	///  PauseAll()
+	///   SomeCommand1()
+	///   SomeCommand2()
+	///   ...
+	///  ResumeAll()
+	/// Keep the duration as short as possible, to avoid packet drops.
 	PauseAll(ctx context.Context, in *EmptyRequest, opts ...grpc.CallOption) (*EmptyResponse, error)
-	// / Pause the specified worker temporarily
-	// /
-	// / Some RPC commands to BESS or individual modules/ports require that
-	// / threads must be inactive, to avoid race conditions.
-	// / For such commands, use PauseWorker at the beginning and ResumeWorker at
-	// / the end.
-	// /  PauseWorker(0)
-	// /   SomeCommand1()
-	// /   SomeCommand2()
-	// /   ...
-	// /  ResumeWorker(0)
-	// / Keep the duration as short as possible, to avoid packet drops.
+	/// Pause the specified worker temporarily
+	///
+	/// Some RPC commands to BESS or individual modules/ports require that
+	/// threads must be inactive, to avoid race conditions.
+	/// For such commands, use PauseWorker at the beginning and ResumeWorker at
+	/// the end.
+	///  PauseWorker(0)
+	///   SomeCommand1()
+	///   SomeCommand2()
+	///   ...
+	///  ResumeWorker(0)
+	/// Keep the duration as short as possible, to avoid packet drops.
 	PauseWorker(ctx context.Context, in *PauseWorkerRequest, opts ...grpc.CallOption) (*EmptyResponse, error)
-	// / Resume the specified worker
+	/// Resume the specified worker
 	ResumeWorker(ctx context.Context, in *ResumeWorkerRequest, opts ...grpc.CallOption) (*EmptyResponse, error)
-	// / Resume all paused workers
+	/// Resume all paused workers
 	ResumeAll(ctx context.Context, in *EmptyRequest, opts ...grpc.CallOption) (*EmptyResponse, error)
-	// / Remove all existing workers
-	// /
-	// / NOTE: There should be no running worker to run this command.
+	/// Remove all existing workers
+	///
+	/// NOTE: There should be no running worker to run this command.
 	ResetWorkers(ctx context.Context, in *EmptyRequest, opts ...grpc.CallOption) (*EmptyResponse, error)
-	// / Enumerate all existing workers
+	/// Enumerate all existing workers
 	ListWorkers(ctx context.Context, in *EmptyRequest, opts ...grpc.CallOption) (*ListWorkersResponse, error)
-	// / Create a new worker
-	// /
-	// / NOTE: There should be no running worker to run this command.
+	/// Create a new worker
+	///
+	/// NOTE: There should be no running worker to run this command.
 	AddWorker(ctx context.Context, in *AddWorkerRequest, opts ...grpc.CallOption) (*EmptyResponse, error)
-	// / Remove a single worker
-	// /
-	// / NOTE: There should be no running worker to run this command.
+	/// Remove a single worker
+	///
+	/// NOTE: There should be no running worker to run this command.
 	DestroyWorker(ctx context.Context, in *DestroyWorkerRequest, opts ...grpc.CallOption) (*EmptyResponse, error)
-	// / Remove all existing traffic classes
-	// /
-	// / NOTE: There should be no running worker to run this command.
+	/// Remove all existing traffic classes
+	///
+	/// NOTE: There should be no running worker to run this command.
 	ResetTcs(ctx context.Context, in *EmptyRequest, opts ...grpc.CallOption) (*EmptyResponse, error)
-	// / Enumerate all existing workers
+	/// Enumerate all existing workers
 	ListTcs(ctx context.Context, in *ListTcsRequest, opts ...grpc.CallOption) (*ListTcsResponse, error)
-	// / Check scheduling contraints
+	/// Check scheduling contraints
 	CheckSchedulingConstraints(ctx context.Context, in *EmptyRequest, opts ...grpc.CallOption) (*CheckSchedulingConstraintsResponse, error)
-	// / Create a new traffic class
-	// /
-	// / NOTE: There should be no running worker to run this command.
+	/// Create a new traffic class
+	///
+	/// NOTE: There should be no running worker to run this command.
 	AddTc(ctx context.Context, in *AddTcRequest, opts ...grpc.CallOption) (*EmptyResponse, error)
-	// / Update parameters of an existing traffic class
-	// /
-	// / NOTE: There should be no running worker to run this command.
+	/// Update parameters of an existing traffic class
+	///
+	/// NOTE: There should be no running worker to run this command.
 	UpdateTcParams(ctx context.Context, in *UpdateTcParamsRequest, opts ...grpc.CallOption) (*EmptyResponse, error)
-	// / Change parent (and child arguments) of an existing traffic class
-	// /
-	// / NOTE: There should be no running worker to run this command.
+	/// Change parent (and child arguments) of an existing traffic class
+	///
+	/// NOTE: There should be no running worker to run this command.
 	UpdateTcParent(ctx context.Context, in *UpdateTcParentRequest, opts ...grpc.CallOption) (*EmptyResponse, error)
-	// / Collect statistics of a traffic class
+	/// Collect statistics of a traffic class
 	GetTcStats(ctx context.Context, in *GetTcStatsRequest, opts ...grpc.CallOption) (*GetTcStatsResponse, error)
-	// / Enumerate all port drivers available
+	/// Enumerate all port drivers available
 	ListDrivers(ctx context.Context, in *EmptyRequest, opts ...grpc.CallOption) (*ListDriversResponse, error)
-	// / Query detailed information of a port driver
+	/// Query detailed information of a port driver
 	GetDriverInfo(ctx context.Context, in *GetDriverInfoRequest, opts ...grpc.CallOption) (*GetDriverInfoResponse, error)
-	// / Remove all initialized ports
-	// /
-	// / Will fail if there are modules that are still using ports.
-	// / (e.g., PortInc, PortOut, QueueInc, QueueOut)
-	// /
-	// / NOTE: There should be no running worker to run this command.
+	/// Remove all initialized ports
+	///
+	/// Will fail if there are modules that are still using ports.
+	/// (e.g., PortInc, PortOut, QueueInc, QueueOut)
+	///
+	/// NOTE: There should be no running worker to run this command.
 	ResetPorts(ctx context.Context, in *EmptyRequest, opts ...grpc.CallOption) (*EmptyResponse, error)
-	// / Enumerate all initialized ports
+	/// Enumerate all initialized ports
 	ListPorts(ctx context.Context, in *EmptyRequest, opts ...grpc.CallOption) (*ListPortsResponse, error)
-	// / Create a new port from the specified driver
+	/// Create a new port from the specified driver
 	CreatePort(ctx context.Context, in *CreatePortRequest, opts ...grpc.CallOption) (*CreatePortResponse, error)
-	// / Remove a port
-	// /
-	// / The port should not be being used by a port-related module.
-	// / (e.g., PortInc, PortOut, QueueInc, QueueOut)
+	/// Remove a port
+	///
+	/// The port should not be being used by a port-related module.
+	/// (e.g., PortInc, PortOut, QueueInc, QueueOut)
 	DestroyPort(ctx context.Context, in *DestroyPortRequest, opts ...grpc.CallOption) (*EmptyResponse, error)
-	// / Runtime-updatable configuration
+	/// Runtime-updatable configuration
 	SetPortConf(ctx context.Context, in *SetPortConfRequest, opts ...grpc.CallOption) (*CommandResponse, error)
 	GetPortConf(ctx context.Context, in *GetPortConfRequest, opts ...grpc.CallOption) (*GetPortConfResponse, error)
-	// / Collect port statistics
-	// /
-	// / At the moment, per-queue stats are not supported.
+	/// Collect port statistics
+	///
+	/// At the moment, per-queue stats are not supported.
 	GetPortStats(ctx context.Context, in *GetPortStatsRequest, opts ...grpc.CallOption) (*GetPortStatsResponse, error)
-	// / Query link status
+	/// Query link status
 	GetLinkStatus(ctx context.Context, in *GetLinkStatusRequest, opts ...grpc.CallOption) (*GetLinkStatusResponse, error)
-	// / Enumerate all module types available
+	/// Enumerate all module types available
 	ListMclass(ctx context.Context, in *EmptyRequest, opts ...grpc.CallOption) (*ListMclassResponse, error)
-	// / Query detailed information of a module type
+	/// Query detailed information of a module type
 	GetMclassInfo(ctx context.Context, in *GetMclassInfoRequest, opts ...grpc.CallOption) (*GetMclassInfoResponse, error)
-	// / Remove all modules.
-	// /
-	// / This RPC will always succeed (unless there is a running worker)
-	// /
-	// / NOTE: There should be no running worker to run this command.
+	/// Remove all modules.
+	///
+	/// This RPC will always succeed (unless there is a running worker)
+	///
+	/// NOTE: There should be no running worker to run this command.
 	ResetModules(ctx context.Context, in *EmptyRequest, opts ...grpc.CallOption) (*EmptyResponse, error)
-	// / Enumerate all initialized modules
+	/// Enumerate all initialized modules
 	ListModules(ctx context.Context, in *EmptyRequest, opts ...grpc.CallOption) (*ListModulesResponse, error)
-	// / Create a new module instance from the given module type
-	// /
-	// / NOTE: There should be no running worker to run this command.
+	/// Create a new module instance from the given module type
+	///
+	/// NOTE: There should be no running worker to run this command.
 	CreateModule(ctx context.Context, in *CreateModuleRequest, opts ...grpc.CallOption) (*CreateModuleResponse, error)
-	// / Destroy an exsting module
-	// /
-	// / If the module is connected to other modules' input/output gate, they are
-	// / disconnected first. All tasks created by the module will also be destoyed.
-	// /
-	// / NOTE: There should be no running worker to run this command.
+	/// Destroy an exsting module
+	///
+	/// If the module is connected to other modules' input/output gate, they are
+	/// disconnected first. All tasks created by the module will also be destoyed.
+	///
+	/// NOTE: There should be no running worker to run this command.
 	DestroyModule(ctx context.Context, in *DestroyModuleRequest, opts ...grpc.CallOption) (*EmptyResponse, error)
-	// / Fetch detailed information of an module instance
+	/// Fetch detailed information of an module instance
 	GetModuleInfo(ctx context.Context, in *GetModuleInfoRequest, opts ...grpc.CallOption) (*GetModuleInfoResponse, error)
-	// / Connect two modules.
-	// /
-	// / Connect between m1's ogate and n2's igate (i.e., ackets sent to m1's ogate
-	// / will be fed to m2's igate). The oate can be connected to only one igate,
-	// / while the igate can be connected to multiple output gates.
-	// /
-	// / NOTE: There should be no running worker to run this command.
+	/// Connect two modules.
+	///
+	/// Connect between m1's ogate and n2's igate (i.e., ackets sent to m1's ogate
+	/// will be fed to m2's igate). The oate can be connected to only one igate,
+	/// while the igate can be connected to multiple output gates.
+	///
+	/// NOTE: There should be no running worker to run this command.
 	ConnectModules(ctx context.Context, in *ConnectModulesRequest, opts ...grpc.CallOption) (*EmptyResponse, error)
-	// / Disconnect two modules.
-	// /
-	// / It removes a connection between two modules (you specify the previous one
-	// / and its output gate). All packets coming out from the ogate will be
-	// / dropped. Once disconnected, the ogate can be connected
-	// / to any input gate.
-	// /
-	// / NOTE: There should be no running worker to run this command.
+	/// Disconnect two modules.
+	///
+	/// It removes a connection between two modules (you specify the previous one
+	/// and its output gate). All packets coming out from the ogate will be
+	/// dropped. Once disconnected, the ogate can be connected
+	/// to any input gate.
+	///
+	/// NOTE: There should be no running worker to run this command.
 	DisconnectModules(ctx context.Context, in *DisconnectModulesRequest, opts ...grpc.CallOption) (*EmptyResponse, error)
-	// / Dump various stats about BESS's packet pools
+	/// Dump various stats about BESS's packet pools
 	DumpMempool(ctx context.Context, in *DumpMempoolRequest, opts ...grpc.CallOption) (*DumpMempoolResponse, error)
-	// / Send a command to the specified module instance.
-	// /
-	// / Each module type defines a list of modyle-specific commands, which
-	// / allow external programs to communicate with the module at runtime.
-	// / See module_msg.proto for details.
-	// /
-	// / NOTE: Some commands cannot be used if there are running workers.
-	// /       For those commands you must pause all workers first.
+	/// Send a command to the specified module instance.
+	///
+	/// Each module type defines a list of modyle-specific commands, which
+	/// allow external programs to communicate with the module at runtime.
+	/// See module_msg.proto for details.
+	///
+	/// NOTE: Some commands cannot be used if there are running workers.
+	///       For those commands you must pause all workers first.
 	ModuleCommand(ctx context.Context, in *CommandRequest, opts ...grpc.CallOption) (*CommandResponse, error)
-	// / Enumerate all gatehook types available
+	/// Enumerate all gatehook types available
 	ListGateHookClass(ctx context.Context, in *EmptyRequest, opts ...grpc.CallOption) (*ListGateHookClassResponse, error)
-	// / Query detailed information of a gatehook type
+	/// Query detailed information of a gatehook type
 	GetGateHookClassInfo(ctx context.Context, in *GetGateHookClassInfoRequest, opts ...grpc.CallOption) (*GetGateHookClassInfoResponse, error)
-	// / Enable/Disable a gate hook.
+	/// Enable/Disable a gate hook.
 	ConfigureGateHook(ctx context.Context, in *ConfigureGateHookRequest, opts ...grpc.CallOption) (*ConfigureGateHookResponse, error)
-	// / Enumerate all gatehook installed
+	/// Enumerate all gatehook installed
 	ListGateHooks(ctx context.Context, in *EmptyRequest, opts ...grpc.CallOption) (*ListGateHooksResponse, error)
-	// / Send command to gate hook instance.
+	/// Send command to gate hook instance.
 	GateHookCommand(ctx context.Context, in *GateHookCommandRequest, opts ...grpc.CallOption) (*CommandResponse, error)
-	// / Enable/Disable a resume hook.
+	/// Enable/Disable a resume hook.
 	ConfigureResumeHook(ctx context.Context, in *ConfigureResumeHookRequest, opts ...grpc.CallOption) (*CommandResponse, error)
 }
 
@@ -796,202 +795,202 @@ func (c *bESSControlClient) ConfigureResumeHook(ctx context.Context, in *Configu
 // All implementations must embed UnimplementedBESSControlServer
 // for forward compatibility.
 type BESSControlServer interface {
-	// / Query version of bessd
+	/// Query version of bessd
 	GetVersion(context.Context, *EmptyRequest) (*VersionResponse, error)
-	// / Reset the current packet processing datapath to the initial state.
-	// /
-	// / This command is identical to the following sequence:
-	// /   ResetModules()
-	// /   ResetPorts()
-	// /   ResetTcs()
-	// /   ResetWorkers()
-	// / As it clears everything, BESS should appear as if the daemon has freshly
-	// / started (if not, it is a bug; please report).
-	// /
-	// / NOTE: There should be no running worker to run this command.
+	/// Reset the current packet processing datapath to the initial state.
+	///
+	/// This command is identical to the following sequence:
+	///   ResetModules()
+	///   ResetPorts()
+	///   ResetTcs()
+	///   ResetWorkers()
+	/// As it clears everything, BESS should appear as if the daemon has freshly
+	/// started (if not, it is a bug; please report).
+	///
+	/// NOTE: There should be no running worker to run this command.
 	ResetAll(context.Context, *EmptyRequest) (*EmptyResponse, error)
-	// / Terminate the BESS daemon.
-	// /
-	// / BESS daemon shuts off in a graceful manner. Note that this command is
-	// / "asynchronous": this command doesn't block until the BESS daemon has
-	// / shut off.
-	// /
-	// / NOTE: There should be no running worker to run this command.
-	// / FIXME: rename (e.g., Terminate)
+	/// Terminate the BESS daemon.
+	///
+	/// BESS daemon shuts off in a graceful manner. Note that this command is
+	/// "asynchronous": this command doesn't block until the BESS daemon has
+	/// shut off.
+	///
+	/// NOTE: There should be no running worker to run this command.
+	/// FIXME: rename (e.g., Terminate)
 	KillBess(context.Context, *EmptyRequest) (*EmptyResponse, error)
-	// / Import a plugin
-	// /
-	// / At the moment plugins can only contain module types,
-	// / but might also support drivers/hooks/schedulers in the future.
+	/// Import a plugin
+	///
+	/// At the moment plugins can only contain module types,
+	/// but might also support drivers/hooks/schedulers in the future.
 	ImportPlugin(context.Context, *ImportPluginRequest) (*EmptyResponse, error)
-	// / Unload a plugin
-	// /
-	// / At the moment plugins can only contain module types,
-	// / but might also support drivers/hooks/schedulers in the future.
+	/// Unload a plugin
+	///
+	/// At the moment plugins can only contain module types,
+	/// but might also support drivers/hooks/schedulers in the future.
 	UnloadPlugin(context.Context, *UnloadPluginRequest) (*EmptyResponse, error)
-	// / List imported plugins
-	// /
-	// / At the moment plugins can only contain module types,
-	// / but might also support drivers/hooks/schedulers in the future.
+	/// List imported plugins
+	///
+	/// At the moment plugins can only contain module types,
+	/// but might also support drivers/hooks/schedulers in the future.
 	ListPlugins(context.Context, *EmptyRequest) (*ListPluginsResponse, error)
-	// / Pause all running workers temporarily
-	// /
-	// / Some RPC commands to BESS or individual modules/ports require that
-	// / threads must be inactive, to avoid race conditions.
-	// / For such commands, use PauseALl at the beginning and ResumeAll at the end.
-	// /  PauseAll()
-	// /   SomeCommand1()
-	// /   SomeCommand2()
-	// /   ...
-	// /  ResumeAll()
-	// / Keep the duration as short as possible, to avoid packet drops.
+	/// Pause all running workers temporarily
+	///
+	/// Some RPC commands to BESS or individual modules/ports require that
+	/// threads must be inactive, to avoid race conditions.
+	/// For such commands, use PauseALl at the beginning and ResumeAll at the end.
+	///  PauseAll()
+	///   SomeCommand1()
+	///   SomeCommand2()
+	///   ...
+	///  ResumeAll()
+	/// Keep the duration as short as possible, to avoid packet drops.
 	PauseAll(context.Context, *EmptyRequest) (*EmptyResponse, error)
-	// / Pause the specified worker temporarily
-	// /
-	// / Some RPC commands to BESS or individual modules/ports require that
-	// / threads must be inactive, to avoid race conditions.
-	// / For such commands, use PauseWorker at the beginning and ResumeWorker at
-	// / the end.
-	// /  PauseWorker(0)
-	// /   SomeCommand1()
-	// /   SomeCommand2()
-	// /   ...
-	// /  ResumeWorker(0)
-	// / Keep the duration as short as possible, to avoid packet drops.
+	/// Pause the specified worker temporarily
+	///
+	/// Some RPC commands to BESS or individual modules/ports require that
+	/// threads must be inactive, to avoid race conditions.
+	/// For such commands, use PauseWorker at the beginning and ResumeWorker at
+	/// the end.
+	///  PauseWorker(0)
+	///   SomeCommand1()
+	///   SomeCommand2()
+	///   ...
+	///  ResumeWorker(0)
+	/// Keep the duration as short as possible, to avoid packet drops.
 	PauseWorker(context.Context, *PauseWorkerRequest) (*EmptyResponse, error)
-	// / Resume the specified worker
+	/// Resume the specified worker
 	ResumeWorker(context.Context, *ResumeWorkerRequest) (*EmptyResponse, error)
-	// / Resume all paused workers
+	/// Resume all paused workers
 	ResumeAll(context.Context, *EmptyRequest) (*EmptyResponse, error)
-	// / Remove all existing workers
-	// /
-	// / NOTE: There should be no running worker to run this command.
+	/// Remove all existing workers
+	///
+	/// NOTE: There should be no running worker to run this command.
 	ResetWorkers(context.Context, *EmptyRequest) (*EmptyResponse, error)
-	// / Enumerate all existing workers
+	/// Enumerate all existing workers
 	ListWorkers(context.Context, *EmptyRequest) (*ListWorkersResponse, error)
-	// / Create a new worker
-	// /
-	// / NOTE: There should be no running worker to run this command.
+	/// Create a new worker
+	///
+	/// NOTE: There should be no running worker to run this command.
 	AddWorker(context.Context, *AddWorkerRequest) (*EmptyResponse, error)
-	// / Remove a single worker
-	// /
-	// / NOTE: There should be no running worker to run this command.
+	/// Remove a single worker
+	///
+	/// NOTE: There should be no running worker to run this command.
 	DestroyWorker(context.Context, *DestroyWorkerRequest) (*EmptyResponse, error)
-	// / Remove all existing traffic classes
-	// /
-	// / NOTE: There should be no running worker to run this command.
+	/// Remove all existing traffic classes
+	///
+	/// NOTE: There should be no running worker to run this command.
 	ResetTcs(context.Context, *EmptyRequest) (*EmptyResponse, error)
-	// / Enumerate all existing workers
+	/// Enumerate all existing workers
 	ListTcs(context.Context, *ListTcsRequest) (*ListTcsResponse, error)
-	// / Check scheduling contraints
+	/// Check scheduling contraints
 	CheckSchedulingConstraints(context.Context, *EmptyRequest) (*CheckSchedulingConstraintsResponse, error)
-	// / Create a new traffic class
-	// /
-	// / NOTE: There should be no running worker to run this command.
+	/// Create a new traffic class
+	///
+	/// NOTE: There should be no running worker to run this command.
 	AddTc(context.Context, *AddTcRequest) (*EmptyResponse, error)
-	// / Update parameters of an existing traffic class
-	// /
-	// / NOTE: There should be no running worker to run this command.
+	/// Update parameters of an existing traffic class
+	///
+	/// NOTE: There should be no running worker to run this command.
 	UpdateTcParams(context.Context, *UpdateTcParamsRequest) (*EmptyResponse, error)
-	// / Change parent (and child arguments) of an existing traffic class
-	// /
-	// / NOTE: There should be no running worker to run this command.
+	/// Change parent (and child arguments) of an existing traffic class
+	///
+	/// NOTE: There should be no running worker to run this command.
 	UpdateTcParent(context.Context, *UpdateTcParentRequest) (*EmptyResponse, error)
-	// / Collect statistics of a traffic class
+	/// Collect statistics of a traffic class
 	GetTcStats(context.Context, *GetTcStatsRequest) (*GetTcStatsResponse, error)
-	// / Enumerate all port drivers available
+	/// Enumerate all port drivers available
 	ListDrivers(context.Context, *EmptyRequest) (*ListDriversResponse, error)
-	// / Query detailed information of a port driver
+	/// Query detailed information of a port driver
 	GetDriverInfo(context.Context, *GetDriverInfoRequest) (*GetDriverInfoResponse, error)
-	// / Remove all initialized ports
-	// /
-	// / Will fail if there are modules that are still using ports.
-	// / (e.g., PortInc, PortOut, QueueInc, QueueOut)
-	// /
-	// / NOTE: There should be no running worker to run this command.
+	/// Remove all initialized ports
+	///
+	/// Will fail if there are modules that are still using ports.
+	/// (e.g., PortInc, PortOut, QueueInc, QueueOut)
+	///
+	/// NOTE: There should be no running worker to run this command.
 	ResetPorts(context.Context, *EmptyRequest) (*EmptyResponse, error)
-	// / Enumerate all initialized ports
+	/// Enumerate all initialized ports
 	ListPorts(context.Context, *EmptyRequest) (*ListPortsResponse, error)
-	// / Create a new port from the specified driver
+	/// Create a new port from the specified driver
 	CreatePort(context.Context, *CreatePortRequest) (*CreatePortResponse, error)
-	// / Remove a port
-	// /
-	// / The port should not be being used by a port-related module.
-	// / (e.g., PortInc, PortOut, QueueInc, QueueOut)
+	/// Remove a port
+	///
+	/// The port should not be being used by a port-related module.
+	/// (e.g., PortInc, PortOut, QueueInc, QueueOut)
 	DestroyPort(context.Context, *DestroyPortRequest) (*EmptyResponse, error)
-	// / Runtime-updatable configuration
+	/// Runtime-updatable configuration
 	SetPortConf(context.Context, *SetPortConfRequest) (*CommandResponse, error)
 	GetPortConf(context.Context, *GetPortConfRequest) (*GetPortConfResponse, error)
-	// / Collect port statistics
-	// /
-	// / At the moment, per-queue stats are not supported.
+	/// Collect port statistics
+	///
+	/// At the moment, per-queue stats are not supported.
 	GetPortStats(context.Context, *GetPortStatsRequest) (*GetPortStatsResponse, error)
-	// / Query link status
+	/// Query link status
 	GetLinkStatus(context.Context, *GetLinkStatusRequest) (*GetLinkStatusResponse, error)
-	// / Enumerate all module types available
+	/// Enumerate all module types available
 	ListMclass(context.Context, *EmptyRequest) (*ListMclassResponse, error)
-	// / Query detailed information of a module type
+	/// Query detailed information of a module type
 	GetMclassInfo(context.Context, *GetMclassInfoRequest) (*GetMclassInfoResponse, error)
-	// / Remove all modules.
-	// /
-	// / This RPC will always succeed (unless there is a running worker)
-	// /
-	// / NOTE: There should be no running worker to run this command.
+	/// Remove all modules.
+	///
+	/// This RPC will always succeed (unless there is a running worker)
+	///
+	/// NOTE: There should be no running worker to run this command.
 	ResetModules(context.Context, *EmptyRequest) (*EmptyResponse, error)
-	// / Enumerate all initialized modules
+	/// Enumerate all initialized modules
 	ListModules(context.Context, *EmptyRequest) (*ListModulesResponse, error)
-	// / Create a new module instance from the given module type
-	// /
-	// / NOTE: There should be no running worker to run this command.
+	/// Create a new module instance from the given module type
+	///
+	/// NOTE: There should be no running worker to run this command.
 	CreateModule(context.Context, *CreateModuleRequest) (*CreateModuleResponse, error)
-	// / Destroy an exsting module
-	// /
-	// / If the module is connected to other modules' input/output gate, they are
-	// / disconnected first. All tasks created by the module will also be destoyed.
-	// /
-	// / NOTE: There should be no running worker to run this command.
+	/// Destroy an exsting module
+	///
+	/// If the module is connected to other modules' input/output gate, they are
+	/// disconnected first. All tasks created by the module will also be destoyed.
+	///
+	/// NOTE: There should be no running worker to run this command.
 	DestroyModule(context.Context, *DestroyModuleRequest) (*EmptyResponse, error)
-	// / Fetch detailed information of an module instance
+	/// Fetch detailed information of an module instance
 	GetModuleInfo(context.Context, *GetModuleInfoRequest) (*GetModuleInfoResponse, error)
-	// / Connect two modules.
-	// /
-	// / Connect between m1's ogate and n2's igate (i.e., ackets sent to m1's ogate
-	// / will be fed to m2's igate). The oate can be connected to only one igate,
-	// / while the igate can be connected to multiple output gates.
-	// /
-	// / NOTE: There should be no running worker to run this command.
+	/// Connect two modules.
+	///
+	/// Connect between m1's ogate and n2's igate (i.e., ackets sent to m1's ogate
+	/// will be fed to m2's igate). The oate can be connected to only one igate,
+	/// while the igate can be connected to multiple output gates.
+	///
+	/// NOTE: There should be no running worker to run this command.
 	ConnectModules(context.Context, *ConnectModulesRequest) (*EmptyResponse, error)
-	// / Disconnect two modules.
-	// /
-	// / It removes a connection between two modules (you specify the previous one
-	// / and its output gate). All packets coming out from the ogate will be
-	// / dropped. Once disconnected, the ogate can be connected
-	// / to any input gate.
-	// /
-	// / NOTE: There should be no running worker to run this command.
+	/// Disconnect two modules.
+	///
+	/// It removes a connection between two modules (you specify the previous one
+	/// and its output gate). All packets coming out from the ogate will be
+	/// dropped. Once disconnected, the ogate can be connected
+	/// to any input gate.
+	///
+	/// NOTE: There should be no running worker to run this command.
 	DisconnectModules(context.Context, *DisconnectModulesRequest) (*EmptyResponse, error)
-	// / Dump various stats about BESS's packet pools
+	/// Dump various stats about BESS's packet pools
 	DumpMempool(context.Context, *DumpMempoolRequest) (*DumpMempoolResponse, error)
-	// / Send a command to the specified module instance.
-	// /
-	// / Each module type defines a list of modyle-specific commands, which
-	// / allow external programs to communicate with the module at runtime.
-	// / See module_msg.proto for details.
-	// /
-	// / NOTE: Some commands cannot be used if there are running workers.
-	// /       For those commands you must pause all workers first.
+	/// Send a command to the specified module instance.
+	///
+	/// Each module type defines a list of modyle-specific commands, which
+	/// allow external programs to communicate with the module at runtime.
+	/// See module_msg.proto for details.
+	///
+	/// NOTE: Some commands cannot be used if there are running workers.
+	///       For those commands you must pause all workers first.
 	ModuleCommand(context.Context, *CommandRequest) (*CommandResponse, error)
-	// / Enumerate all gatehook types available
+	/// Enumerate all gatehook types available
 	ListGateHookClass(context.Context, *EmptyRequest) (*ListGateHookClassResponse, error)
-	// / Query detailed information of a gatehook type
+	/// Query detailed information of a gatehook type
 	GetGateHookClassInfo(context.Context, *GetGateHookClassInfoRequest) (*GetGateHookClassInfoResponse, error)
-	// / Enable/Disable a gate hook.
+	/// Enable/Disable a gate hook.
 	ConfigureGateHook(context.Context, *ConfigureGateHookRequest) (*ConfigureGateHookResponse, error)
-	// / Enumerate all gatehook installed
+	/// Enumerate all gatehook installed
 	ListGateHooks(context.Context, *EmptyRequest) (*ListGateHooksResponse, error)
-	// / Send command to gate hook instance.
+	/// Send command to gate hook instance.
 	GateHookCommand(context.Context, *GateHookCommandRequest) (*CommandResponse, error)
-	// / Enable/Disable a resume hook.
+	/// Enable/Disable a resume hook.
 	ConfigureResumeHook(context.Context, *ConfigureResumeHookRequest) (*CommandResponse, error)
 	mustEmbedUnimplementedBESSControlServer()
 }

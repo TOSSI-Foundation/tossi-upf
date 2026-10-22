@@ -7,7 +7,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/omec-project/upf-epc/pfcpiface/bess_pb"
+	"github.com/Shiva-Marshall/tossi-upf/pfcpiface/bess_pb"
 	"google.golang.org/protobuf/types/known/anypb"
 )
 

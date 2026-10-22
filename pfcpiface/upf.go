@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/omec-project/upf-epc/logger"
+	"github.com/Shiva-Marshall/tossi-upf/logger"
 )
 
 // QosConfigVal : Qos configured value.

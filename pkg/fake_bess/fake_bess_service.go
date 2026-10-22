@@ -9,9 +9,9 @@ import (
 	"math"
 	"sync"
 
-	"github.com/omec-project/upf-epc/logger"
-	"github.com/omec-project/upf-epc/pfcpiface/bess_pb"
-	"github.com/omec-project/upf-epc/pkg/utils"
+	"github.com/Shiva-Marshall/tossi-upf/logger"
+	"github.com/Shiva-Marshall/tossi-upf/pfcpiface/bess_pb"
+	"github.com/Shiva-Marshall/tossi-upf/pkg/utils"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
