@@ -85,8 +85,6 @@ NICs
 NodeID
 NUMA
 nproc
-omec
-ONF
 ONFConnect
 OpenSSF
 pci

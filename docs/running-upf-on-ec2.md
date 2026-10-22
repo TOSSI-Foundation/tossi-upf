@@ -203,16 +203,11 @@ $ kubectl get node  -o json | jq '.items[].status.allocatable'
 }
 ```
 
-Lastly, copy `vfioveth` CNI under `/opt/cni/bin` on the VM.
-```
-sudo wget -O /opt/cni/bin/vfioveth https://raw.githubusercontent.com/opencord/omec-cni/master/vfioveth
-sudo chmod +x /opt/cni/bin/vfioveth
-```
+Lastly, copy the `vfioveth` CNI plugin under `/opt/cni/bin` on the VM and make it executable.
 
 #### Step 5: Install BESS-UPF
 
-BESS UPF helm chart is currently under the ONF members only license. If you
-already have an access to the helm chart, provide the following overriding
+Provide the following overriding
 values when deploying the chart. Don't forget to replace IP addresses and MAC
 addresses properly.
 

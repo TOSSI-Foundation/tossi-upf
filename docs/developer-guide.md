@@ -52,7 +52,7 @@ files under `bess/` change.
 ## Testing local Go dependencies
 
 The `upf` repository relies on some external Go dependencies, which are not
-mature yet (e.g. pfcpsim).
+mature yet.
 It's often needed to extend those dependencies first, before adding a new
 feature to the PFCP Agent. However, when using Go modules and containerized
 environment, it's hard to test work-in-progress (WIP) changes to local
@@ -62,7 +62,7 @@ vendoring, instead of Go modules, for development purposes.
 To use a local Go dependency add the `replace` directive to `go.mod`. An example:
 
 ```
-replace github.com/omec-project/pfcpsim v1.3.1 => ../pfcpsim
+replace github.com/wmnsk/go-pfcp v0.0.24 => ../go-pfcp
 ```
 
 Then, to build the Docker image using the local dependency:
