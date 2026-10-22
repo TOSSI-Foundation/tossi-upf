@@ -1,7 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2023 Intel Corporation
-aetherproject
-Aether
 Ansible
 bess
 pre
@@ -74,7 +72,6 @@ Felicián
 Németh
 LaTeX
 doxygen
-sdcore
 sudo
 bessctl
 conf
