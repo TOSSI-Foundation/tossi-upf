@@ -14,7 +14,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/omec-project/upf-epc/logger"
+	"github.com/Shiva-Marshall/tossi-upf/logger"
 )
 
 var simulate = simModeDisable

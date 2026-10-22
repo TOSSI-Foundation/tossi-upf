@@ -6,7 +6,7 @@ package pfcpiface
 import (
 	"encoding/binary"
 
-	"github.com/omec-project/upf-epc/logger"
+	"github.com/Shiva-Marshall/tossi-upf/logger"
 )
 
 // CreateFAR appends far to existing list of FARs in the session.

@@ -6,7 +6,7 @@ package pfcpiface
 import (
 	"sync"
 
-	"github.com/omec-project/upf-epc/logger"
+	"github.com/Shiva-Marshall/tossi-upf/logger"
 )
 
 type InMemoryStore struct {
