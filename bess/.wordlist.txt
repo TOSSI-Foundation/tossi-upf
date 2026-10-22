@@ -95,7 +95,6 @@ cd
 runtime
 epc
 ghcr
-omec
 runnable
 upf
 env
