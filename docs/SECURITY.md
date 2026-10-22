@@ -39,4 +39,4 @@ When using this project:
 
 ## Contact
 
-Please see [here](https://github.com/omec-project/upf/?tab=readme-ov-file#Reach-out-to-us-through)
+For anything else, raise an issue in this repository.

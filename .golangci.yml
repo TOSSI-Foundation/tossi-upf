@@ -124,7 +124,7 @@ formatters:
       simplify: true
     goimports:
       local-prefixes:
-        - github.com/omec-project
+        - github.com/Shiva-Marshall
   exclusions:
     generated: lax
     paths:

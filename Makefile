@@ -171,8 +171,8 @@ check-reuse: ## Check REUSE compliance
 	@docker run --rm \
 		-v $(CURDIR):/$(PROJECT_NAME) \
 		-w /$(PROJECT_NAME) \
-		omecproject/reuse-verify:latest \
-		reuse lint
+		fsfe/reuse:latest \
+		lint
 
 check: fmt lint check-reuse ## Run all code quality checks
 
@@ -180,7 +180,7 @@ check: fmt lint check-reuse ## Run all code quality checks
 clean: ## Clean build artifacts
 	@echo "Cleaning build artifacts..."
 	@rm -rf $(COVERAGE_DIR) $(BUILD_OUTPUT_DIR)
-	@docker system prune -f --filter label=org.opencontainers.image.source="https://github.com/omec-project/$(PROJECT_NAME)" 2>/dev/null || true
+	@docker system prune -f --filter label=org.opencontainers.image.source="https://github.com/Shiva-Marshall/tossi-$(PROJECT_NAME)" 2>/dev/null || true
 
 print-docker-targets: ## Print Docker build targets
 	@echo $(DOCKER_TARGETS)

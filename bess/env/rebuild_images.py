@@ -40,7 +40,7 @@ import sys
 import time
 
 TARGET_REGISTRY = os.getenv("DOCKER_REGISTRY", "ghcr.io/")
-TARGET_REPOSITORY = os.getenv("DOCKER_REPOSITORY", "omec-project/")
+TARGET_REPOSITORY = os.getenv("DOCKER_REPOSITORY", "tossi/")
 TARGET = "bess_build"
 FULL_TARGET = TARGET_REGISTRY + TARGET_REPOSITORY + TARGET
 

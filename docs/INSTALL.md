@@ -347,7 +347,7 @@ To configure/install the UPF in DPDK mode, the following changes are required:
 
     OR
 
-    Use the [pfcpsim](https://github.com/omec-project/pfcpsim) tool to generate
+    Use a PFCP simulator to generate
     PFCP messages towards the PFCP Agent.
 
 
