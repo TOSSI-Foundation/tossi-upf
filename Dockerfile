@@ -51,6 +51,9 @@ RUN PLUGINS=$(find "$PLUGINS_DIR" -mindepth 1 -maxdepth 1 -type d) && \
     cp -r bessctl pybess /opt/bess && \
     cp -a core/pb /pb
 
+# Leave out the vhost VM sample (qmp.py is GPL-2.0-only); the UPF does not use it
+RUN rm -rf /opt/bess/bessctl/conf/port/vhost
+
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 RUN mkdir -p /staging/lib && \
     for lib in $(ldd /bin/bessd 2>/dev/null | grep -E '/usr/(local/)?lib' | awk '{print $3}'); do \
