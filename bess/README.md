@@ -24,4 +24,3 @@ Documentation can be found [here](https://github.com/omec-project/bess/wiki/). P
 
 ## Reach out to us through
 
-1. #sdcore-dev channel in [Aether Community Slack](https://aether5g-project.slack.com)
