@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/omec-project/pfcpsim/pkg/pfcpsim/session"
+	"github.com/Shiva-Marshall/tossi-upf/internal/pfcpsim/session"
 	"github.com/wmnsk/go-pfcp/ie"
 	"github.com/wmnsk/go-pfcp/message"
 )
