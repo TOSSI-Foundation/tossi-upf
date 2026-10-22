@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/omec-project/pfcpsim/pkg/pfcpsim"
+	"github.com/Shiva-Marshall/tossi-upf/internal/pfcpsim"
 	"github.com/Shiva-Marshall/tossi-upf/logger"
 	"github.com/Shiva-Marshall/tossi-upf/pfcpiface"
 	"github.com/Shiva-Marshall/tossi-upf/pkg/fake_bess"
