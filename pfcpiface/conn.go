@@ -12,9 +12,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	reuse "github.com/libp2p/go-reuseport"
 	"github.com/Shiva-Marshall/tossi-upf/logger"
 	"github.com/Shiva-Marshall/tossi-upf/pfcpiface/metrics"
+	reuse "github.com/libp2p/go-reuseport"
 	"github.com/wmnsk/go-pfcp/ie"
 )
 

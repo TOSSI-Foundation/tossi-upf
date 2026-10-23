@@ -9,9 +9,9 @@ import (
 	"net"
 	"sync"
 
-	reuse "github.com/libp2p/go-reuseport"
 	"github.com/Shiva-Marshall/tossi-upf/logger"
 	"github.com/Shiva-Marshall/tossi-upf/pfcpiface/metrics"
+	reuse "github.com/libp2p/go-reuseport"
 )
 
 // PFCPNode represents a PFCP endpoint of the UPF.
