@@ -6,7 +6,7 @@ package integration
 import (
 	"testing"
 
-	"github.com/Shiva-Marshall/tossi-upf/pkg/fake_bess"
+	"github.com/TOSSI-Foundation/tossi-upf/pkg/fake_bess"
 )
 
 // TODO: current assertions are limited to quantity verification only. We'd like to extend this

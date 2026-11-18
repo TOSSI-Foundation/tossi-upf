@@ -40,13 +40,17 @@
 #include "opts.h"
 #include "packet_pool.h"
 #include "port.h"
+#include "tossi_log.h"
 #include "utils/format.h"
 #include "version.h"
 
 int main(int argc, char *argv[]) {
   FLAGS_logbuflevel = -1;
-  FLAGS_colorlogtostderr = true;
-  google::InitGoogleLogging(argv[0]);
+  // TossiCore lines (tossi_log.cc): UTC times, and TossiCore's colours
+  // (TOSSI_LOG_COLOR) instead of glog's colouring of the whole line
+  FLAGS_log_utc_time = true;
+  FLAGS_colorlogtostderr = false;
+  google::InitGoogleLogging(argv[0], &tossi::FormatPrefix, nullptr);
   google::InstallFailureFunction(bess::debug::GoPanic);
   bess::debug::SetTrapHandler();
 
@@ -61,9 +65,9 @@ int main(int argc, char *argv[]) {
 
   int signal_fd = -1;
   if (FLAGS_f) {
-    LOG(INFO) << "Launching BESS daemon in process mode...";
+    LOG(INFO) << "BESS datapath starting in the foreground";
   } else {
-    LOG(INFO) << "Launching BESS daemon in background...";
+    LOG(INFO) << "BESS datapath starting in the background";
 
     if (FLAGS_logtostderr == true || FLAGS_alsologtostderr == true) {
       FLAGS_logtostderr = false;
@@ -74,7 +78,9 @@ int main(int argc, char *argv[]) {
     signal_fd = bess::bessd::Daemonize();
   }
 
-  LOG(INFO) << "bessd " << google::VersionString();
+  LOG(INFO) << "TossiCore UPF datapath (bessd) starting"
+            << tossi::Fields("version", google::VersionString(), "times",
+                             "UTC");
 
   // Store our PID (child's, if daemonized) in the PID file.
   bess::bessd::WritePidfile(pidfile_fd, getpid());
@@ -97,6 +103,8 @@ int main(int argc, char *argv[]) {
     }
 
     server.Listen(grpc_url);
+    LOG(INFO) << "TossiCore UPF datapath (bessd) ready"
+              << tossi::Fields("grpc", grpc_url);
 
     // Signal the parent that all initialization has been finished.
     if (!FLAGS_f) {
@@ -112,7 +120,7 @@ int main(int argc, char *argv[]) {
 
   rte_eal_mp_wait_lcore();
 
-  LOG(INFO) << "BESS daemon has been gracefully shut down";
+  LOG(INFO) << "TossiCore UPF datapath (bessd) stopped";
 
   return 0;
 }

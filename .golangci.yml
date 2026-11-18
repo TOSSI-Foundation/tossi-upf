@@ -124,7 +124,7 @@ formatters:
       simplify: true
     goimports:
       local-prefixes:
-        - github.com/Shiva-Marshall
+        - github.com/TOSSI-Foundation
   exclusions:
     generated: lax
     paths:

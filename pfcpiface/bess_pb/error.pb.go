@@ -112,7 +112,7 @@ const file_error_proto_rawDesc = "" +
 	"\verror.proto\x12\abess.pb\"3\n" +
 	"\x05Error\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\x05R\x04code\x12\x16\n" +
-	"\x06errmsg\x18\x02 \x01(\tR\x06errmsgB7Z5github.com/Shiva-Marshall/tossi-upf/pfcpiface/bess_pbb\x06proto3"
+	"\x06errmsg\x18\x02 \x01(\tR\x06errmsgB9Z7github.com/TOSSI-Foundation/tossi-upf/pfcpiface/bess_pbb\x06proto3"
 
 var (
 	file_error_proto_rawDescOnce sync.Once

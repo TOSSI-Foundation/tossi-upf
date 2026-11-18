@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
 #include "packet_pool.h"
+#include "tossi_log.h"
 
 #include <sys/mman.h>
 
@@ -50,12 +51,12 @@ void PacketPool::CreateDefaultPools(size_t capacity) {
                    << capacity << " packets on node " << sid;
       default_pools_[sid] = new PlainPacketPool(capacity, sid);
     } else if (FLAGS_dpdk) {
-      LOG(INFO) << "Creating DpdkPacketPool for " << capacity
-                << " packets on node " << sid;
+      LOG(INFO) << "Creating a DPDK packet pool"
+                << tossi::Fields("packets", capacity, "node", sid);
       default_pools_[sid] = new DpdkPacketPool(capacity, sid);
     } else {
-      LOG(INFO) << "Creating BessPacketPool for " << capacity
-                << " packets on node " << sid;
+      LOG(INFO) << "Creating a BESS packet pool"
+                << tossi::Fields("packets", capacity, "node", sid);
       default_pools_[sid] = new BessPacketPool(capacity, sid);
     }
     CHECK(default_pools_[sid])
@@ -71,7 +72,8 @@ PacketPool::PacketPool(size_t capacity, int socket_id) {
   static int next_id_;
   name_ = "PacketPool" + std::to_string(next_id_++);
 
-  LOG(INFO) << name_ << " requests for " << capacity << " packets";
+  LOG(INFO) << "Packet pool requested"
+            << tossi::Fields("pool", name_, "packets", capacity);
 
   pool_ = rte_mempool_create_empty(name_.c_str(), capacity, sizeof(Packet),
                                    capacity > 1024 ? kMaxCacheSize : 0,
@@ -158,7 +160,8 @@ void PacketPool::PostPopulate() {
   rte_pktmbuf_pool_init(pool_, &priv.dpdk_priv);
   rte_mempool_obj_iter(pool_, InitPacket, nullptr);
 
-  LOG(INFO) << name_ << " has been created with " << Capacity() << " packets";
+  LOG(INFO) << "Packet pool created"
+            << tossi::Fields("pool", name_, "packets", Capacity());
   if (Capacity() == 0) {
     LOG(FATAL) << name_ << " has no packets allocated\n"
                << "Troubleshooting:\n"
@@ -224,8 +227,9 @@ BessPacketPool::BessPacketPool(size_t capacity, int socket_id)
       LOG(WARNING) << "Node " << socket_id
                    << ": rte_mempool_populate_iova() returned " << ret;
     } else {
-      LOG(INFO) << "Node " << socket_id << ": " << ret << " packets added from "
-                << alloced_bytes << " bytes";
+      LOG(INFO) << "Packets added to the pool"
+                << tossi::Fields("node", socket_id, "packets", ret, "bytes",
+                                 alloced_bytes);
     }
   }
 

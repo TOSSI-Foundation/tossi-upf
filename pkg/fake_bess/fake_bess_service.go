@@ -9,9 +9,9 @@ import (
 	"math"
 	"sync"
 
-	"github.com/Shiva-Marshall/tossi-upf/logger"
-	"github.com/Shiva-Marshall/tossi-upf/pfcpiface/bess_pb"
-	"github.com/Shiva-Marshall/tossi-upf/pkg/utils"
+	"github.com/TOSSI-Foundation/tossi-upf/logger"
+	"github.com/TOSSI-Foundation/tossi-upf/pfcpiface/bess_pb"
+	"github.com/TOSSI-Foundation/tossi-upf/pkg/utils"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"

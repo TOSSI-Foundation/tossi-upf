@@ -4,9 +4,14 @@
 package pfcpiface
 
 import (
+	"net"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/connectivity"
+	"google.golang.org/grpc/credentials/insecure"
 )
 
 // The channel these tests pass to GRPCJoin is deliberately unbuffered, because that is
@@ -135,5 +140,46 @@ func TestAPDRThatCannotBeExpandedStillReportsItsResult(t *testing.T) {
 		}
 	case <-time.After(2 * time.Second):
 		t.Fatal("addPDR reported nothing for a rule it abandoned; the batch cannot complete")
+	}
+}
+
+func TestAnIdleLinkToBessdIsWokenNotCalledDown(t *testing.T) {
+	lis, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	srv := grpc.NewServer()
+	go func() { _ = srv.Serve(lis) }()
+	defer srv.Stop()
+
+	conn, err := grpc.NewClient(lis.Addr().String(), grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+
+	if s := conn.GetState(); s != connectivity.Idle {
+		t.Fatalf("a new client starts idle, got %v", s)
+	}
+
+	if !(&bess{conn: conn}).IsConnected(nil) {
+		t.Fatal("an idle link to a running bessd was called down")
+	}
+
+	// nothing listening: down, and said within the wait
+	dead, err := grpc.NewClient("127.0.0.1:1", grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer dead.Close()
+
+	start := time.Now()
+	if (&bess{conn: dead}).IsConnected(nil) {
+		t.Fatal("a bessd that is not there was called up")
+	}
+
+	if took := time.Since(start); took > 3*time.Second {
+		t.Fatalf("took %v to say down", took)
 	}
 }

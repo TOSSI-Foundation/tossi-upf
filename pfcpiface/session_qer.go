@@ -4,7 +4,7 @@
 package pfcpiface
 
 import (
-	"github.com/Shiva-Marshall/tossi-upf/logger"
+	"github.com/TOSSI-Foundation/tossi-upf/logger"
 )
 
 type QosLevel uint8
@@ -67,7 +67,7 @@ func findItemIndex(slice []uint32, val uint32) int {
 // MarkSessionQer : identify and Mark session QER with flag.
 func (s *PFCPSession) MarkSessionQer(qers []qer) {
 	if len(s.pdrs) < 1 {
-		logger.PfcpLog.Infoln("need at least 1 PDR, it should not be empty")
+		logger.PfcpLog.Infow("No session QER: the session has no PDR")
 		return
 	}
 	sessQerIDList := make([]uint32, 0)
@@ -79,7 +79,7 @@ func (s *PFCPSession) MarkSessionQer(qers []qer) {
 	// If PDRS have one QER and all PDRs point to same QER, then consider it as application qer.
 	// If number of QERS is 2 or more, then search for session QER
 	if (len(sessQerIDList) < 1) || (len(qers) < 2) {
-		logger.PfcpLog.Infoln("need at least 1 QER in PDR or 2 QERs in session to mark session QER")
+		logger.PfcpLog.Infow("No session QER: it needs a QER in a PDR or two QERs in the session")
 		return
 	}
 
@@ -109,13 +109,13 @@ func (s *PFCPSession) MarkSessionQer(qers []qer) {
 	)
 
 	if len(sessQerIDList) > 3 {
-		logger.PfcpLog.Warnln("qer id list size above 3 is not supported")
+		logger.PfcpLog.Warnw("More than 3 QER IDs is not supported")
 	}
 
 	for idx, qer := range qers {
 		if contains(sessQerIDList, qer.qerID) {
 			if qer.ulGbr > 0 || qer.dlGbr > 0 {
-				logger.InitLog.Infoln("do not consider qer with non zero gbr value for session qer")
+				logger.InitLog.Infow("QER with a GBR not used as the session QER")
 				continue
 			}
 
@@ -127,7 +127,7 @@ func (s *PFCPSession) MarkSessionQer(qers []qer) {
 		}
 	}
 
-	logger.PfcpLog.Infoln("session QER found. QER ID:", sessQerID)
+	logger.PfcpLog.Infow("Session QER found", "qer_id", sessQerID)
 
 	qers[sessionIdx].qosLevel = SessionQos
 

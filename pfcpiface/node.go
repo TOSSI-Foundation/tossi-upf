@@ -9,8 +9,9 @@ import (
 	"net"
 	"sync"
 
-	"github.com/Shiva-Marshall/tossi-upf/logger"
-	"github.com/Shiva-Marshall/tossi-upf/pfcpiface/metrics"
+	tossilog "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
+	"github.com/TOSSI-Foundation/tossi-upf/logger"
+	"github.com/TOSSI-Foundation/tossi-upf/pfcpiface/metrics"
 	reuse "github.com/libp2p/go-reuseport"
 )
 
@@ -37,12 +38,12 @@ func NewPFCPNode(upf *upf) *PFCPNode {
 	conn, err := reuse.ListenPacket("udp",
 		upf.n4addr+":"+PFCPPort)
 	if err != nil {
-		logger.PfcpLog.Fatalln("listen UDP failed", err)
+		logger.PfcpLog.Fatalw("PFCP socket could not be opened", "error", err)
 	}
 
 	metrics, err := metrics.NewPrometheusService()
 	if err != nil {
-		logger.PfcpLog.Fatalln("prom metrics service init failed", err)
+		logger.PfcpLog.Fatalw("Metrics service could not be set up", "error", err)
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -62,7 +63,7 @@ func (node *PFCPNode) tryConnectToN4Peers(lAddrStr string) {
 		var d net.Dialer
 		conn, err := d.DialContext(node.ctx, "udp", peer+":"+PFCPPort)
 		if err != nil {
-			logger.PfcpLog.Warnln("failed to establish PFCP connection to peer", peer)
+			logger.PfcpLog.Warnw("PFCP connection to the SMF could not be set up", "smf_addr", peer)
 			continue
 		}
 
@@ -70,7 +71,7 @@ func (node *PFCPNode) tryConnectToN4Peers(lAddrStr string) {
 		conn.Close()
 		n4DstIP := remoteAddr.IP
 
-		logger.PfcpLog.Infof("Establishing PFCP Conn with CP node. SPGWC/SMF host: %s, CP node: %s", peer, n4DstIP.String())
+		logger.PfcpLog.Infow("Setting up a PFCP connection to the SMF", "smf_host", peer, "smf_addr", n4DstIP.String())
 
 		pfcpConn := node.NewPFCPConn(lAddrStr, n4DstIP.String()+":"+PFCPPort, nil)
 		if pfcpConn != nil {
@@ -81,7 +82,8 @@ func (node *PFCPNode) tryConnectToN4Peers(lAddrStr string) {
 
 func (node *PFCPNode) handleNewPeers() {
 	lAddrStr := node.LocalAddr().String()
-	logger.PfcpLog.Infoln("listening for new PFCP connections on", lAddrStr)
+	logger.PfcpLog.Infow("Listening for PFCP connections", "addr", lAddrStr)
+	tossilog.LogReady(logger.PfcpLog, "UPF", "pfcp_addr", lAddrStr)
 
 	node.tryConnectToN4Peers(lAddrStr)
 
@@ -101,7 +103,7 @@ func (node *PFCPNode) handleNewPeers() {
 
 		_, ok := node.pConns.Load(rAddrStr)
 		if ok {
-			logger.PfcpLog.Warnln("drop packet for existing PFCPconn received from", rAddrStr)
+			logger.PfcpLog.Warnw("Packet for an existing PFCP connection dropped", "smf_addr", rAddrStr)
 			continue
 		}
 
@@ -135,16 +137,16 @@ func (node *PFCPNode) Serve() {
 			})
 
 			if !reported {
-				logger.PfcpLog.Warnln("no association holds a session for fseid, downlink data notification dropped:", fseid)
+				logger.PfcpLog.Warnw("No association holds a session for this F-SEID: downlink data notification dropped", "fseid", fseid)
 			}
 		case <-node.ctx.Done():
 			shutdown = true
 
-			logger.PfcpLog.Infoln("shutting down PFCP node")
+			logger.PfcpLog.Infow("PFCP node stopping")
 
 			err := node.Close()
 			if err != nil {
-				logger.PfcpLog.Errorln("error closing PFCPNode conn", err)
+				logger.PfcpLog.Errorw("PFCP node socket could not be closed", "error", err)
 			}
 
 			// Signal all connections to shutdown
@@ -155,9 +157,9 @@ func (node *PFCPNode) Serve() {
 			})
 
 			// Wait for all connections to complete
-			logger.PfcpLog.Infoln("waiting for PFCPConn completions")
+			logger.PfcpLog.Infow("Waiting for the PFCP connections to finish")
 			node.connWg.Wait()
-			logger.PfcpLog.Infoln("done waiting for PFCPConn completions")
+			logger.PfcpLog.Infow("PFCP connections finished")
 
 			node.upf.Exit()
 		}
@@ -171,12 +173,12 @@ func (node *PFCPNode) Stop() {
 
 	if err := node.metrics.Stop(); err != nil {
 		// TODO: propagate error upwards
-		logger.PfcpLog.Errorf("failed to stop metrics: %v", err)
+		logger.PfcpLog.Errorw("Metrics service could not be stopped", "error", err)
 	}
 }
 
 // Done waits for Shutdown() to complete
 func (node *PFCPNode) Done() {
 	<-node.done
-	logger.PfcpLog.Infoln("shutdown complete")
+	logger.PfcpLog.Infow("PFCP node stopped")
 }

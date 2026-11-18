@@ -123,6 +123,8 @@ for idx, iface in enumerate(interfaces):
 
     # initialize port with the configured driver
     p.workers = [i for i in range(len(workers))]
+    if parser.mode == 'cndp':
+        p.configure_cndp(port.cndp_jsonc(parser, workers), iface, len(workers))
     p.init_port(idx, parser.mode)
 
     # setup port module with auxiliary modules

@@ -5,11 +5,12 @@ package pfcpiface
 
 import (
 	"encoding/json"
+	tossilog "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 	"io"
 	"math"
 	"net/http"
 
-	"github.com/Shiva-Marshall/tossi-upf/logger"
+	"github.com/TOSSI-Foundation/tossi-upf/logger"
 )
 
 // NetworkSlice ... Config received for slice rates and DNN.
@@ -44,7 +45,7 @@ func setupConfigHandler(mux *http.ServeMux, upf *upf) {
 }
 
 func (c *ConfigHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	logger.PfcpLog.Infoln("handle http request for /v1/config/network-slices")
+	logger.PfcpLog.Infow("Network slice configuration request received")
 
 	switch r.Method {
 	case "PUT":
@@ -52,24 +53,24 @@ func (c *ConfigHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "POST":
 		body, err := io.ReadAll(r.Body)
 		if err != nil {
-			logger.PfcpLog.Errorln("http req read body failed")
+			logger.PfcpLog.Errorw("Request body could not be read")
 			sendHTTPResp(http.StatusBadRequest, w)
 		}
 
-		logger.PfcpLog.Debugln(string(body))
+		logger.PfcpLog.Debugw("Serve HTTP", "body", tossilog.Lazy(string(body)))
 
 		var nwSlice NetworkSlice
 
 		err = json.Unmarshal(body, &nwSlice)
 		if err != nil {
-			logger.PfcpLog.Errorln("Json unmarshal failed for http request")
+			logger.PfcpLog.Errorw("Request body could not be decoded")
 			sendHTTPResp(http.StatusBadRequest, w)
 		}
 
 		handleSliceConfig(&nwSlice, c.upf)
 		sendHTTPResp(http.StatusCreated, w)
 	default:
-		logger.PfcpLog.Infoln(w, "sorry, only PUT and POST methods are supported")
+		logger.PfcpLog.Infow("Method not supported: only PUT and POST", "method", r.Method)
 		sendHTTPResp(http.StatusMethodNotAllowed, w)
 	}
 }
@@ -89,12 +90,12 @@ func sendHTTPResp(status int, w http.ResponseWriter) {
 
 	jsonResp, err := json.Marshal(resp)
 	if err != nil {
-		logger.PfcpLog.Errorln("error happened in JSON marshal:", err)
+		logger.PfcpLog.Errorw("Response could not be encoded", "error", err)
 	}
 
 	_, err = w.Write(jsonResp)
 	if err != nil {
-		logger.PfcpLog.Errorln("http response write failed:", err)
+		logger.PfcpLog.Errorw("Response could not be written", "error", err)
 	}
 }
 
@@ -123,7 +124,7 @@ func calculateBitRates(mbr uint64, rate string) uint64 {
 }
 
 func handleSliceConfig(nwSlice *NetworkSlice, upf *upf) {
-	logger.PfcpLog.Infoln("handle slice config:", nwSlice.SliceName)
+	logger.PfcpLog.Infow("Network slice configuration received", "slice", nwSlice.SliceName)
 
 	ulMbr := calculateBitRates(nwSlice.SliceQos.UplinkMbr,
 		nwSlice.SliceQos.BitrateUnit)
@@ -150,6 +151,6 @@ func handleSliceConfig(nwSlice *NetworkSlice, upf *upf) {
 
 	err := upf.addSliceInfo(&sliceInfo)
 	if err != nil {
-		logger.PfcpLog.Errorln("adding slice info to datapath failed:", err)
+		logger.PfcpLog.Errorw("Network slice could not be added to the datapath", "error", err)
 	}
 }

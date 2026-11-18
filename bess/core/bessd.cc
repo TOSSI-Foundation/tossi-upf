@@ -31,6 +31,7 @@
 // POSSIBILITY OF SUCH DAMAGE.
 
 #include "bessd.h"
+#include "tossi_log.h"
 
 #include <dirent.h>
 #include <dlfcn.h>
@@ -244,18 +245,20 @@ int CheckUniqueInstance(const std::string &pidfile_path) {
                  << "(add -k option?)";
       exit(EXIT_FAILURE);
     }
-    LOG(INFO) << "There is another BESS daemon running (PID=" << pid << ")";
+    LOG(INFO) << "Another BESS daemon is running" << tossi::Fields("pid", pid);
 
     while (!lock_acquired) {
       trials++;
 
       if (trials <= 3) {
-        LOG(INFO) << "Sending SIGTERM signal...";
+        LOG(INFO) << "Stopping the other BESS daemon"
+                  << tossi::Fields("signal", "SIGTERM");
         if (kill(pid, SIGTERM) < 0) {
           PLOG(FATAL) << "kill(pid, SIGTERM)";
         }
       } else if (trials <= kMaxPidfileLockTrials) {
-        LOG(INFO) << "Sending SIGKILL signal...";
+        LOG(INFO) << "Stopping the other BESS daemon"
+                  << tossi::Fields("signal", "SIGKILL");
         if (kill(pid, SIGKILL) < 0) {
           PLOG(FATAL) << "kill(pid, SIGKILL)";
         }
@@ -268,7 +271,7 @@ int CheckUniqueInstance(const std::string &pidfile_path) {
       delay_us *= 2;
     }
 
-    LOG(INFO) << "Old instance has been successfully terminated.";
+    LOG(INFO) << "Other BESS daemon stopped";
   }
 
   return fd;
@@ -352,7 +355,8 @@ int Daemonize() {
 
     uint64_t tmp;
     if (read(pipe_fds[read_end], &tmp, sizeof(tmp)) == sizeof(uint64_t)) {
-      LOG(INFO) << "Done (PID=" << pid << ")";
+      LOG(INFO) << "BESS daemon started in the background"
+                << tossi::Fields("pid", pid);
       exit(EXIT_SUCCESS);
     } else {
       LOG(ERROR) << "Failed to launch a daemon process";
@@ -455,7 +459,8 @@ bool LoadPlugins(const std::string &directory) {
        ++pass) {
     for (auto it = remaining.begin(); it != remaining.end();) {
       const std::string full_path = *it;
-      LOG(INFO) << "Loading plugin (attempt " << pass << "): " << full_path;
+      LOG(INFO) << "Loading a plugin"
+                << tossi::Fields("attempt", pass, "path", full_path);
       if (!LoadPlugin(full_path)) {
         VLOG(1) << "Error loading plugin " << full_path
                 << "dlerror=" << dlerror();

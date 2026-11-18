@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Shiva-Marshall/tossi-upf/internal/pfcpsim/logger"
+	"github.com/TOSSI-Foundation/tossi-upf/internal/pfcpsim/logger"
 	ieLib "github.com/wmnsk/go-pfcp/ie"
 	"github.com/wmnsk/go-pfcp/message"
 )

@@ -9,14 +9,15 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	tossilog "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 	"math"
 	"net"
 	"strconv"
 	"sync"
 	"time"
 
-	"github.com/Shiva-Marshall/tossi-upf/logger"
-	pb "github.com/Shiva-Marshall/tossi-upf/pfcpiface/bess_pb"
+	"github.com/TOSSI-Foundation/tossi-upf/logger"
+	pb "github.com/TOSSI-Foundation/tossi-upf/pfcpiface/bess_pb"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/wmnsk/go-pfcp/ie"
 	"google.golang.org/grpc"
@@ -98,11 +99,30 @@ type bess struct {
 	notifyConn      net.Conn
 	endMarkerChan   chan []byte
 	qciQosMap       map[uint8]*QosConfigVal
+	// flows, when set, owns the flow measurements (flow_totals.go): SessionStats reports its
+	// cumulative totals instead of reading the read-and-clear modules itself.
+	flows *flowTotals
 }
 
 func (b *bess) IsConnected(accessIP *net.IP) bool {
-	if (b.conn == nil) || (b.conn.GetState() != connectivity.Ready) {
+	if b.conn == nil {
 		return false
+	}
+
+	// A client made with grpc.NewClient starts idle, and goes idle again after a quiet spell (no call for 30 min).
+	// Idle is not down: wake it and give it a moment, else an SMF that associates after a quiet spell is refused
+	// with "datapath down" for good (nothing else would wake it).
+	if b.conn.GetState() != connectivity.Ready {
+		b.conn.Connect()
+
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+
+		for s := b.conn.GetState(); s != connectivity.Ready; s = b.conn.GetState() {
+			if !b.conn.WaitForStateChange(ctx, s) {
+				return false
+			}
+		}
 	}
 
 	return true
@@ -133,7 +153,7 @@ func (b *bess) AddSliceInfo(sliceInfo *SliceInfo) error {
 	completed, succeeded := b.GRPCJoin(1, Timeout, done)
 
 	if !completed || !succeeded {
-		logger.BessLog.Errorln(errGRPCCallFailed)
+		logger.BessLog.Errorw("BESS gRPC calls did not all succeed")
 	}
 
 	// Reject only a batch that completed and reported a failure: a timeout leaves an
@@ -193,7 +213,7 @@ func (b *bess) SendMsgToUPFWithCompletion(
 	done := make(chan bool, calls)
 
 	for _, pdr := range pdrs {
-		logger.BessLog.Debugln(method, pdr)
+		logger.BessLog.Debugw("Send msg to UPF with completion", "method", tossilog.Lazy(method), "pdr", tossilog.Lazy(pdr))
 
 		switch method {
 		case upfMsgTypeAdd:
@@ -206,7 +226,7 @@ func (b *bess) SendMsgToUPFWithCompletion(
 	}
 
 	for _, far := range fars {
-		logger.BessLog.Debugln(method, far)
+		logger.BessLog.Debugw("Send msg to UPF with completion", "method", tossilog.Lazy(method), "far", tossilog.Lazy(far))
 
 		switch method {
 		case upfMsgTypeAdd:
@@ -219,7 +239,7 @@ func (b *bess) SendMsgToUPFWithCompletion(
 	}
 
 	for _, qer := range qers {
-		logger.BessLog.Debugln(method, qer)
+		logger.BessLog.Debugw("Send msg to UPF with completion", "method", tossilog.Lazy(method), "qer", tossilog.Lazy(qer))
 
 		switch method {
 		case upfMsgTypeAdd:
@@ -233,7 +253,7 @@ func (b *bess) SendMsgToUPFWithCompletion(
 
 	completed, succeeded := b.GRPCJoin(calls, Timeout, done)
 	if !completed || !succeeded {
-		logger.BessLog.Errorln(errGRPCCallFailed)
+		logger.BessLog.Errorw("BESS gRPC calls did not all succeed")
 	}
 
 	// Reject only a batch that completed and reported a failure. A batch that timed out
@@ -248,7 +268,7 @@ func (b *bess) SendMsgToUPFWithCompletion(
 }
 
 func (b *bess) Exit() {
-	logger.BessLog.Infoln("exit function Bess")
+	logger.BessLog.Infow("BESS connection closing")
 
 	if b.notifyStop != nil {
 		close(b.notifyStop)
@@ -268,7 +288,7 @@ func (b *bess) measureUpf(ifName string, f *pb.MeasureCommandGetSummaryArg) *pb.
 
 	arg, err := anypb.New(f)
 	if err != nil {
-		logger.BessLog.Errorln(errMarshalRule, f, err)
+		logger.BessLog.Errorw("BESS rule could not be encoded", "rule", f, "error", err)
 		return nil
 	}
 
@@ -280,7 +300,7 @@ func (b *bess) measureUpf(ifName string, f *pb.MeasureCommandGetSummaryArg) *pb.
 		Arg:  arg,
 	})
 	if err != nil {
-		logger.BessLog.Errorln("error calling get_summary on module", modName(), err)
+		logger.BessLog.Errorw("BESS module summary could not be read", "module", modName(), "error", err)
 		return nil
 	}
 
@@ -288,7 +308,7 @@ func (b *bess) measureUpf(ifName string, f *pb.MeasureCommandGetSummaryArg) *pb.
 
 	err = modRes.GetData().UnmarshalTo(&res)
 	if err != nil {
-		logger.BessLog.Errorln("error unmarshalling the response", modName(), err)
+		logger.BessLog.Errorw("BESS module summary could not be decoded", "module", modName(), "error", err)
 		return nil
 	}
 
@@ -303,12 +323,12 @@ func (b *bess) getPortStats(ifname string) *pb.GetPortStatsResponse {
 
 	res, err := b.client.GetPortStats(ctx, req)
 	if err != nil {
-		logger.BessLog.Errorln("error calling GetPortStats", ifname, err)
+		logger.BessLog.Errorw("BESS port statistics could not be read", "interface", ifname, "error", err)
 		return nil
 	}
 
 	if res.GetError() != nil {
-		logger.BessLog.Errorln("error calling GetPortStats", ifname, err, res.GetError().Errmsg)
+		logger.BessLog.Errorw("BESS port statistics could not be read", "interface", ifname, "error", err, "detail", res.GetError().Errmsg)
 		return nil
 	}
 
@@ -413,7 +433,7 @@ func (b *bess) SummaryGtpuLatency(uc *upfCollector, ch chan<- prometheus.Metric)
 	}
 	gtpuPathStatsResp := b.readGtpuPathMonitoringStats(GtpuPathMonitoringMeasure, true)
 	if gtpuPathStatsResp == nil {
-		logger.BessLog.Errorln(GtpuPathMonitoringMeasure, "read failed")
+		logger.BessLog.Errorw("BESS module read failed", "module", GtpuPathMonitoringMeasure)
 		return
 	}
 
@@ -452,7 +472,7 @@ func (b *bess) flipFlowMeasurementBufferFlag(ctx context.Context, module string)
 
 	arg, err := anypb.New(req)
 	if err != nil {
-		logger.BessLog.Errorln(errMarshalRequest, req, err)
+		logger.BessLog.Errorw("BESS request could not be encoded", "request", req, "error", err)
 		return nil, err
 	}
 
@@ -464,19 +484,19 @@ func (b *bess) flipFlowMeasurementBufferFlag(ctx context.Context, module string)
 		},
 	)
 	if err != nil {
-		logger.BessLog.Errorln(module, errReadFailed, err)
+		logger.BessLog.Errorw("BESS module read failed", "module", module, "error", err)
 		return nil, err
 	}
 
 	if resp.GetError() != nil {
-		logger.BessLog.Errorln(module, "error reading flow stats:", resp.GetError().Errmsg)
+		logger.BessLog.Errorw("BESS flow statistics could not be read", "module", module, "error", resp.GetError().Errmsg)
 		return nil, fmt.Errorf("%s: %s", module, resp.GetError().Errmsg)
 	}
 
 	flip := &pb.FlowMeasureFlipResponse{}
 
 	if err = resp.Data.UnmarshalTo(flip); err != nil {
-		logger.BessLog.Errorln(err)
+		logger.BessLog.Errorw("BESS flow measurement flip could not be decoded", "error", err)
 		return nil, err
 	}
 
@@ -495,7 +515,7 @@ func (b *bess) readFlowMeasurement(
 
 	arg, err := anypb.New(req)
 	if err != nil {
-		logger.BessLog.Errorln(errMarshalRequest, req, err)
+		logger.BessLog.Errorw("BESS request could not be encoded", "request", req, "error", err)
 		return nil, err
 	}
 
@@ -507,19 +527,19 @@ func (b *bess) readFlowMeasurement(
 		},
 	)
 	if err != nil {
-		logger.BessLog.Errorln(module, errReadFailed, err)
+		logger.BessLog.Errorw("BESS module read failed", "module", module, "error", err)
 		return nil, err
 	}
 
 	if resp.GetError() != nil {
-		logger.BessLog.Errorln(module, "error reading flow stats:", resp.GetError().Errmsg)
+		logger.BessLog.Errorw("BESS flow statistics could not be read", "module", module, "error", resp.GetError().Errmsg)
 		return nil, fmt.Errorf("%s: %s", module, resp.GetError().Errmsg)
 	}
 
 	stats := &pb.FlowMeasureReadResponse{}
 
 	if err = resp.Data.UnmarshalTo(stats); err != nil {
-		logger.BessLog.Errorln(err, resp)
+		logger.BessLog.Errorw("BESS flow statistics could not be decoded", "error", err, "response", resp)
 		return nil, err
 	}
 
@@ -535,7 +555,7 @@ func (b *bess) readGtpuPathMonitoringStats(
 
 	arg, err := anypb.New(req)
 	if err != nil {
-		logger.BessLog.Errorln(errMarshalRequest, req, err)
+		logger.BessLog.Errorw("BESS request could not be encoded", "request", req, "error", err)
 		return nil
 	}
 
@@ -549,19 +569,19 @@ func (b *bess) readGtpuPathMonitoringStats(
 		},
 	)
 	if err != nil {
-		logger.BessLog.Errorln(module, errReadFailed, err)
+		logger.BessLog.Errorw("BESS module read failed", "module", module, "error", err)
 		return nil
 	}
 
 	if resp.GetError() != nil {
-		logger.BessLog.Errorln(module, "error reading gptu path monitoring stats:", resp.GetError().Errmsg)
+		logger.BessLog.Errorw("BESS GTP-U path statistics could not be read", "module", module, "error", resp.GetError().Errmsg)
 		return nil
 	}
 
 	var res pb.GtpuPathMonitoringCommandReadResponse
 	err = resp.Data.UnmarshalTo(&res)
 	if err != nil {
-		logger.BessLog.Errorln(err, resp)
+		logger.BessLog.Errorw("BESS GTP-U path statistics could not be decoded", "error", err, "response", resp)
 		return nil
 	}
 
@@ -569,37 +589,21 @@ func (b *bess) readGtpuPathMonitoringStats(
 }
 
 func (b *bess) SessionStats(pc *PfcpNodeCollector, ch chan<- prometheus.Metric) (err error) {
-	// Clearing table data with large tables is slow, let's wait for a little longer since this is
-	// non-blocking for the dataplane anyway.
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second*5)
-	defer cancel()
-	// Flips the buffer flag, automatically waits for in-flight packets to drain.
-	flip, err := b.flipFlowMeasurementBufferFlag(ctx, PreQosFlowMeasure)
-	if err != nil {
-		logger.BessLog.Errorln(PreQosFlowMeasure, errReadFailed, err)
-		return err
+	var reads [len(flowModules)]*pb.FlowMeasureReadResponse
+	if b.flows != nil {
+		// The flow collector owns the read-and-clear modules: report its totals.
+		reads = b.flows.snapshot()
+	} else {
+		// Clearing table data with large tables is slow, let's wait for a little longer since this is
+		// non-blocking for the dataplane anyway.
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second*5)
+		defer cancel()
+		if reads, err = b.sessionFlows(ctx); err != nil {
+			return err
+		}
 	}
-
-	q := []float64{50, 90, 99}
-
-	// Read stats from the now inactive side, and clear if needed.
-	qosStatsInResp, err := b.readFlowMeasurement(ctx, PreQosFlowMeasure, flip.OldFlag, true, q)
-	if err != nil {
-		logger.BessLog.Errorln(PreQosFlowMeasure, errReadFailed, err)
-		return err
-	}
-
-	postDlQosStatsResp, err := b.readFlowMeasurement(ctx, PostDlQosFlowMeasure, flip.OldFlag, true, q)
-	if err != nil {
-		logger.BessLog.Errorln(PostDlQosFlowMeasure, errReadFailed, err)
-		return err
-	}
-
-	postUlQosStatsResp, err := b.readFlowMeasurement(ctx, PostUlQosFlowMeasure, flip.OldFlag, true, q)
-	if err != nil {
-		logger.BessLog.Errorln(PostUlQosFlowMeasure, errReadFailed, err)
-		return err
-	}
+	qosStatsInResp, postUlQosStatsResp, postDlQosStatsResp := reads[0], reads[1], reads[2]
+	q := flowPercentiles
 
 	// TODO: pick first connection for now
 	var con *PFCPConn
@@ -615,7 +619,7 @@ func (b *bess) SessionStats(pc *PfcpNodeCollector, ch chan<- prometheus.Metric) 
 	})
 
 	if con == nil {
-		logger.BessLog.Warnln("no active PFCP connection, UE IP lookup disabled")
+		logger.BessLog.Warnw("No PFCP connection: UE IP lookup off")
 	}
 
 	// Prepare session stats.
@@ -633,7 +637,7 @@ func (b *bess) SessionStats(pc *PfcpNodeCollector, ch chan<- prometheus.Metric) 
 			}
 
 			if pre == nil {
-				logger.BessLog.Infof("found no pre QoS statistics for PDR %v FSEID %v", post.Pdr, post.Fseid)
+				logger.BessLog.Infow("No pre-QoS statistics for a PDR", "pdr", post.Pdr, "fseid", post.Fseid)
 				continue
 			}
 
@@ -718,7 +722,7 @@ func resolveUEIP(
 	if con != nil {
 		session, ok := con.store.GetSession(pre.Fseid)
 		if !ok {
-			logger.BessLog.Errorln("invalid or unknown FSEID", pre.Fseid)
+			logger.BessLog.Errorw("F-SEID not valid or not known", "fseid", pre.Fseid)
 			return ueIpString, false
 		}
 
@@ -726,7 +730,7 @@ func resolveUEIP(
 		for _, p := range session.pdrs {
 			if p.IsUplink() && p.ueAddress > 0 {
 				ueIpString = int2ip(p.ueAddress).String()
-				logger.BessLog.Debugln(p.fseID, " -> ", ueIpString)
+				logger.BessLog.Debugw("Resolve UE IP", "fse_id", tossilog.Lazy(p.fseID), "ue_ip_string", tossilog.Lazy(ueIpString))
 				break
 			}
 		}
@@ -738,7 +742,7 @@ func (b *bess) endMarkerSendLoop(endMarkerChan chan []byte) {
 	for outPacket := range endMarkerChan {
 		_, err := b.endMarkerSocket.Write(outPacket)
 		if err != nil {
-			logger.BessLog.Errorln("end marker write failed")
+			logger.BessLog.Errorw("End marker could not be written")
 		}
 	}
 }
@@ -757,12 +761,12 @@ func (b *bess) notifyListen(reportNotifyChan chan<- uint64, notifySockAddr strin
 	// reason to re-notify for a session reported moments ago.
 	notifier := NewDownlinkDataNotifier(reportNotifyChan, 20*time.Second)
 
-	logger.BessLog.Infoln("downlink data notification listener started, socket:", notifySockAddr)
+	logger.BessLog.Infow("Downlink data notification listener started", "socket", notifySockAddr)
 
 	for {
 		select {
 		case <-b.notifyStop:
-			logger.BessLog.Infoln("downlink data notification listener stopped")
+			logger.BessLog.Infow("Downlink data notification listener stopped")
 			return
 		default:
 		}
@@ -771,7 +775,7 @@ func (b *bess) notifyListen(reportNotifyChan chan<- uint64, notifySockAddr strin
 
 		conn, err := d.DialContext(context.Background(), "unixpacket", notifySockAddr)
 		if err != nil {
-			logger.BessLog.Errorf("dial %v failed, retrying in %v: %v", notifySockAddr, notifyRedialInterval, err)
+			logger.BessLog.Errorw("Downlink data notification socket not reachable, retrying", "socket", notifySockAddr, "retry_in", notifyRedialInterval, "error", err)
 			b.waitBeforeRedial()
 
 			continue
@@ -784,12 +788,12 @@ func (b *bess) notifyListen(reportNotifyChan chan<- uint64, notifySockAddr strin
 		// nobody will ever close and parks on a read nobody will interrupt.
 		if !b.adoptNotifyConn(conn) {
 			conn.Close()
-			logger.BessLog.Infoln("downlink data notification listener stopped")
+			logger.BessLog.Infow("Downlink data notification listener stopped")
 
 			return
 		}
 
-		logger.BessLog.Infoln("connected to downlink data notification socket:", notifySockAddr)
+		logger.BessLog.Infow("Downlink data notification socket connected", "socket", notifySockAddr)
 		b.readNotifications(conn, notifier)
 		b.closeNotifyConn()
 
@@ -810,13 +814,13 @@ func (b *bess) readNotifications(conn net.Conn, notifier *downlinkDataNotifier) 
 				return
 			}
 
-			logger.BessLog.Errorln("downlink data notification socket read failed, reconnecting:", err)
+			logger.BessLog.Errorw("Downlink data notification socket read failed, reconnecting", "error", err)
 
 			return
 		}
 
 		if n < 8 {
-			logger.BessLog.Warnln("short downlink data notification, want at least 8 bytes, got:", n)
+			logger.BessLog.Warnw("Downlink data notification too short: at least 8 bytes expected", "bytes", n)
 			continue
 		}
 
@@ -909,30 +913,30 @@ func (b *bess) clearState() {
 	ctx, cancel := context.WithTimeout(context.Background(), Timeout)
 	defer cancel()
 
-	logger.BessLog.Debugln("clearing all the state in BESS")
+	logger.BessLog.Debugw("Clearing all the state in BESS")
 
 	clearWildcardCmd := &pb.WildcardMatchCommandClearArg{}
 
 	anyWildcardClear, err := anypb.New(clearWildcardCmd)
 	if err != nil {
-		logger.BessLog.Errorf(errMarshalRuleVbl, clearWildcardCmd, err)
+		logger.BessLog.Errorw("BESS rule could not be encoded", "rule", clearWildcardCmd, "error", err)
 		return
 	}
 
 	if err = b.processPDR(ctx, anyWildcardClear, upfMsgTypeClear); err != nil {
-		logger.BessLog.Errorln("failed to clear pdrLookup:", err)
+		logger.BessLog.Errorw("BESS PDR table could not be cleared", "error", err)
 	}
 
 	clearExactCmd := &pb.ExactMatchCommandClearArg{}
 
 	anyExactClear, err := anypb.New(clearExactCmd)
 	if err != nil {
-		logger.BessLog.Errorf(errMarshalRuleVbl, anyExactClear, err)
+		logger.BessLog.Errorw("BESS rule could not be encoded", "rule", anyExactClear, "error", err)
 		return
 	}
 
 	if err = b.processFAR(ctx, anyExactClear, upfMsgTypeClear); err != nil {
-		logger.BessLog.Errorln("failed to clear farLookup:", err)
+		logger.BessLog.Errorw("BESS FAR table could not be cleared", "error", err)
 	}
 
 	clearGtpuPathMonitoringCmd := &pb.GtpuPathMonitoringCommandClearArg{}
@@ -941,7 +945,7 @@ func (b *bess) clearState() {
 		var anyGtpuPathMonitoringClear *anypb.Any
 		anyGtpuPathMonitoringClear, err = anypb.New(clearGtpuPathMonitoringCmd)
 		if err != nil {
-			logger.BessLog.Errorf(errMarshalRuleVbl, anyGtpuPathMonitoringClear, err)
+			logger.BessLog.Errorw("BESS rule could not be encoded", "rule", anyGtpuPathMonitoringClear, "error", err)
 			return
 		}
 
@@ -952,16 +956,16 @@ func (b *bess) clearState() {
 	var anyQoSClear *anypb.Any
 	anyQoSClear, err = anypb.New(clearQoSCmd)
 	if err != nil {
-		logger.BessLog.Errorf(errMarshalRuleVbl, anyQoSClear, err)
+		logger.BessLog.Errorw("BESS rule could not be encoded", "rule", anyQoSClear, "error", err)
 		return
 	}
 
 	if err = b.processQER(ctx, anyQoSClear, upfMsgTypeClear, AppQerLookup); err != nil {
-		logger.BessLog.Errorf("failed to clear %v", AppQerLookup)
+		logger.BessLog.Errorw("BESS table could not be cleared", "table", AppQerLookup)
 	}
 
 	if err = b.processQER(ctx, anyQoSClear, upfMsgTypeClear, SessQerLookup); err != nil {
-		logger.BessLog.Errorf("failed to clear %v", SessQerLookup)
+		logger.BessLog.Errorw("BESS table could not be cleared", "table", SessQerLookup)
 	}
 }
 
@@ -970,17 +974,17 @@ func (b *bess) clearState() {
 func (b *bess) SetUpfInfo(u *upf, conf *Conf) {
 	var err error
 
-	logger.BessLog.Errorln("SetUpfInfo bess")
+	logger.BessLog.Infow("Connecting to BESS")
 
 	b.readQciQosMap(conf)
 	// get bess grpc client
-	logger.BessLog.Errorln("bessIP", *bessIP)
+	logger.BessLog.Infow("BESS address", "bess_addr", *bessIP)
 
 	b.endMarkerChan = make(chan []byte, 1024)
 
 	b.conn, err = grpc.NewClient(*bessIP, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
-		logger.BessLog.Fatalln("did not connect:", err)
+		logger.BessLog.Fatalw("BESS not reachable", "error", err)
 	}
 
 	b.client = pb.NewBESSControlClient(b.conn)
@@ -1015,11 +1019,11 @@ func (b *bess) SetUpfInfo(u *upf, conf *Conf) {
 		var d net.Dialer
 		b.endMarkerSocket, err = d.DialContext(context.Background(), "unixpacket", pfcpCommAddr)
 		if err != nil {
-			logger.BessLog.Errorln("dial error:", err)
+			logger.BessLog.Errorw("End marker socket not reachable", "error", err)
 			return
 		}
 
-		logger.BessLog.Infoln("Starting end marker loop")
+		logger.BessLog.Infow("End marker loop started")
 
 		go b.endMarkerSendLoop(b.endMarkerChan)
 	}
@@ -1042,7 +1046,7 @@ func (b *bess) setupSliceMeter(conf *Conf) {
 
 		completed, succeeded := b.GRPCJoin(1, Timeout, done)
 		if !completed || !succeeded {
-			logger.BessLog.Errorln(errGRPCCallFailed)
+			logger.BessLog.Errorw("BESS gRPC calls did not all succeed")
 		}
 	}
 }
@@ -1084,7 +1088,7 @@ func commandOutcome(module string, method upfMsgType, methodName string,
 	resp *pb.CommandResponse, err error,
 ) error {
 	if err != nil {
-		logger.BessLog.Errorf("%v %v did not complete: %v", module, methodName, err)
+		logger.BessLog.Errorw("BESS call did not complete", "module", module, "method", methodName, "error", err)
 
 		return err
 	}
@@ -1094,12 +1098,12 @@ func commandOutcome(module string, method upfMsgType, methodName string,
 	}
 
 	if method == upfMsgTypeDel && resp.GetError().GetCode() == errnoNoEntry {
-		logger.BessLog.Debugf("%v %v: the datapath did not hold the rule", module, methodName)
+		logger.BessLog.Debugw(": the datapath did not hold the rule", "module", tossilog.Lazy(module), "method_name", tossilog.Lazy(methodName))
 
 		return nil
 	}
 
-	logger.BessLog.Errorf("%v %v was refused: %v", module, methodName, resp.GetError())
+	logger.BessLog.Errorw("BESS call refused", "module", module, "method", methodName, "error", resp.GetError())
 
 	return fmt.Errorf("%v %v: %v: %w", module, methodName, resp.GetError(), errDatapathRefused)
 }
@@ -1123,7 +1127,7 @@ func (b *bess) processPDR(ctx context.Context, arg *anypb.Any, method upfMsgType
 		Arg:  arg,
 	})
 
-	logger.BessLog.Debugf("pdrlookup resp: %v", resp)
+	logger.BessLog.Debugw("Pdrlookup resp", "response", tossilog.Lazy(resp))
 
 	return commandOutcome("pdrLookup", method, methods[method], resp, err)
 }
@@ -1148,11 +1152,11 @@ func (b *bess) addPDR(ctx context.Context, done chan<- bool, p pdr) {
 		// Translate port ranges into ternary rule(s) and insert them one-by-one.
 		portRules, err := CreatePortRangeCartesianProduct(p.appFilter.srcPortRange, p.appFilter.dstPortRange)
 		if err != nil {
-			logger.BessLog.Errorln(err)
+			logger.BessLog.Errorw("Port ranges could not be turned into BESS rules", "error", err)
 			return
 		}
 
-		logger.BessLog.Debugf("PDR rules %+v", portRules)
+		logger.BessLog.Debugw("PDR rules", "port_rules", tossilog.Lazy(portRules))
 
 		for _, r := range portRules {
 			f := &pb.WildcardMatchCommandAddArg{
@@ -1189,7 +1193,7 @@ func (b *bess) addPDR(ctx context.Context, done chan<- bool, p pdr) {
 
 			arg, err = anypb.New(f)
 			if err != nil {
-				logger.BessLog.Infoln(errMarshalRule, f, err)
+				logger.BessLog.Errorw("BESS rule could not be encoded", "rule", f, "error", err)
 				return
 			}
 
@@ -1214,7 +1218,7 @@ func (b *bess) delPDR(ctx context.Context, done chan<- bool, p pdr) {
 		// Translate port ranges into ternary rule(s) and insert them one-by-one.
 		portRules, err := CreatePortRangeCartesianProduct(p.appFilter.srcPortRange, p.appFilter.dstPortRange)
 		if err != nil {
-			logger.BessLog.Errorln(err)
+			logger.BessLog.Errorw("Port ranges could not be turned into BESS rules", "error", err)
 			return
 		}
 
@@ -1244,7 +1248,7 @@ func (b *bess) delPDR(ctx context.Context, done chan<- bool, p pdr) {
 
 			arg, err = anypb.New(f)
 			if err != nil {
-				logger.BessLog.Errorln(errMarshalRule, f, err)
+				logger.BessLog.Errorw("BESS rule could not be encoded", "rule", f, "error", err)
 				return
 			}
 
@@ -1286,7 +1290,7 @@ func (b *bess) handleUplinkQER(ctx context.Context, qer qer) error {
 	// Lookup QCI from QFI, else try default QCI.
 	qosVal, ok := b.qciQosMap[qer.qfi]
 	if !ok {
-		logger.BessLog.Debugf("number of config for qfi/qci: %v using default burst size", qer.qfi)
+		logger.BessLog.Debugw("Number of config for qfi/qci using default burst size", "qfi", tossilog.Lazy(qer.qfi))
 
 		qosVal = b.qciQosMap[0]
 	}
@@ -1327,7 +1331,7 @@ func (b *bess) handleDownlinkQER(ctx context.Context, qer qer) error {
 	// Lookup QCI from QFI, else try default QCI.
 	qosVal, ok := b.qciQosMap[qer.qfi]
 	if !ok {
-		logger.BessLog.Debugf("number of config for qfi/qci: %v using default burst size", qer.qfi)
+		logger.BessLog.Debugw("Number of config for qfi/qci using default burst size", "qfi", tossilog.Lazy(qer.qfi))
 
 		qosVal = b.qciQosMap[0]
 	}
@@ -1386,7 +1390,7 @@ func (b *bess) addApplicationQER(ctx context.Context, gate uint64, srcIface uint
 
 	arg, err = anypb.New(q)
 	if err != nil {
-		logger.BessLog.Errorln(errMarshalRule, q, err)
+		logger.BessLog.Errorw("BESS rule could not be encoded", "rule", q, "error", err)
 		return err
 	}
 
@@ -1450,7 +1454,7 @@ func (b *bess) delApplicationQER(
 
 	arg, err = anypb.New(q)
 	if err != nil {
-		logger.BessLog.Infoln(errMarshalRule, q, err)
+		logger.BessLog.Errorw("BESS rule could not be encoded", "rule", q, "error", err)
 		return err
 	}
 
@@ -1472,14 +1476,14 @@ func (b *bess) processFAR(ctx context.Context, arg *anypb.Any, method upfMsgType
 		Arg:  arg,
 	})
 
-	logger.BessLog.Debugf("farlookup resp: %v", resp)
+	logger.BessLog.Debugw("Farlookup resp", "response", tossilog.Lazy(resp))
 
 	return commandOutcome("farLookup", method, methods[method], resp, err)
 }
 
 func (b *bess) processGtpuPathMonitoring(ctx context.Context, arg *anypb.Any, method upfMsgType) {
 	if method != upfMsgTypeAdd && method != upfMsgTypeDel && method != upfMsgTypeClear {
-		logger.BessLog.Errorln(errInvalidMethodName, method)
+		logger.BessLog.Errorw("BESS method name not valid", "method", method)
 		return
 	}
 
@@ -1491,10 +1495,10 @@ func (b *bess) processGtpuPathMonitoring(ctx context.Context, arg *anypb.Any, me
 		Arg:  arg,
 	})
 
-	logger.BessLog.Debugf("gtpuPathMonitoring resp: %v", resp)
+	logger.BessLog.Debugw("GtpuPathMonitoring resp", "response", tossilog.Lazy(resp))
 
 	if err != nil || resp.GetError() != nil {
-		logger.BessLog.Errorf("gtpuPathMonitoring method failed with resp: %v, err: %v", resp, err)
+		logger.BessLog.Errorw("GTP-U path monitoring call failed", "response", resp, "error", err)
 	}
 }
 
@@ -1547,7 +1551,7 @@ func (b *bess) addFAR(ctx context.Context, done chan<- bool, far far) {
 
 		arg, err = anypb.New(f)
 		if err != nil {
-			logger.BessLog.Infoln(errMarshalRule, f, err)
+			logger.BessLog.Errorw("BESS rule could not be encoded", "rule", f, "error", err)
 			return
 		}
 
@@ -1562,7 +1566,7 @@ func (b *bess) addFAR(ctx context.Context, done chan<- bool, far far) {
 
 			arg, err = anypb.New(g)
 			if err != nil {
-				logger.BessLog.Infoln("error marshalling data", g, err)
+				logger.BessLog.Errorw("BESS rule could not be encoded", "rule", g, "error", err)
 				return
 			}
 
@@ -1595,7 +1599,7 @@ func (b *bess) delFAR(ctx context.Context, done chan<- bool, far far) {
 
 		arg, err = anypb.New(f)
 		if err != nil {
-			logger.BessLog.Infoln(errMarshalRule, f, err)
+			logger.BessLog.Errorw("BESS rule could not be encoded", "rule", f, "error", err)
 			return
 		}
 
@@ -1610,7 +1614,7 @@ func (b *bess) delFAR(ctx context.Context, done chan<- bool, far far) {
 
 			arg, err = anypb.New(g)
 			if err != nil {
-				logger.BessLog.Infoln("error marshalling data", g, err)
+				logger.BessLog.Errorw("BESS rule could not be encoded", "rule", g, "error", err)
 				return
 			}
 
@@ -1638,7 +1642,7 @@ func (b *bess) processSliceMeter(ctx context.Context, arg *anypb.Any, method upf
 		},
 	)
 
-	logger.BessLog.Debugf("sliceMeter resp: %v", resp)
+	logger.BessLog.Debugw("SliceMeter resp", "response", tossilog.Lazy(resp))
 
 	return commandOutcome("sliceMeter", method, methods[method], resp, err)
 }
@@ -1700,7 +1704,7 @@ func (b *bess) handleUplinkSliceMeter(
 		*ebs = 0 // Unused
 	}
 
-	logger.BessLog.Debugf("uplink slice: cir: %d, pir: %d, cbs: %d, pbs: %d", *cir, *pir, *cbs, *pbs)
+	logger.BessLog.Debugw("Uplink slice", "cir", *cir, "pir", *pir, "cbs", *cbs, "pbs", *pbs)
 
 	q := &pb.QosCommandAddArg{
 		Gate:              *gate,
@@ -1718,7 +1722,7 @@ func (b *bess) handleUplinkSliceMeter(
 
 	arg, err := anypb.New(q)
 	if err != nil {
-		logger.BessLog.Errorln(errMarshalRule, q, err)
+		logger.BessLog.Errorw("BESS rule could not be encoded", "rule", q, "error", err)
 		return nil, err
 	}
 	return arg, nil
@@ -1746,7 +1750,7 @@ func (b *bess) handleDownlinkSliceMeter(
 		*ebs = 0 // Unused
 	}
 
-	logger.BessLog.Debugf("downlink slice: cir: %d, pir: %d, cbs: %d, pbs: %d", *cir, *pir, *cbs, *pbs)
+	logger.BessLog.Debugw("Downlink slice", "cir", *cir, "pir", *pir, "cbs", *cbs, "pbs", *pbs)
 	// TODO: packet deduction should take GTPU extension header into account
 	q := &pb.QosCommandAddArg{
 		Gate:              *gate,
@@ -1764,7 +1768,7 @@ func (b *bess) handleDownlinkSliceMeter(
 
 	arg, err := anypb.New(q)
 	if err != nil {
-		logger.BessLog.Errorln(errMarshalRule, q, err)
+		logger.BessLog.Errorw("BESS rule could not be encoded", "rule", q, "error", err)
 		return nil, err
 	}
 	return arg, nil
@@ -1783,7 +1787,7 @@ func (b *bess) processQER(ctx context.Context, arg *anypb.Any, method upfMsgType
 		Arg:  arg,
 	})
 
-	logger.BessLog.Debugf("qerlookup resp: %v", resp)
+	logger.BessLog.Debugw("Qerlookup resp", "response", tossilog.Lazy(resp))
 
 	return commandOutcome(qosTableName, method, methods[method], resp, err)
 }
@@ -1812,7 +1816,7 @@ func (b *bess) addSessionQER(ctx context.Context, gate uint64, srcIface uint8,
 
 	arg, err = anypb.New(q)
 	if err != nil {
-		logger.BessLog.Errorln(errMarshalRule, q, err)
+		logger.BessLog.Errorw("BESS rule could not be encoded", "rule", q, "error", err)
 		return err
 	}
 
@@ -1834,7 +1838,7 @@ func (b *bess) delSessionQER(ctx context.Context, srcIface uint8, qer qer) error
 
 	arg, err = anypb.New(q)
 	if err != nil {
-		logger.BessLog.Errorln(errMarshalRule, q, err)
+		logger.BessLog.Errorw("BESS rule could not be encoded", "rule", q, "error", err)
 		return err
 	}
 
@@ -1865,14 +1869,14 @@ func (b *bess) GRPCJoin(calls int, timeout time.Duration, done chan bool) (bool,
 		select {
 		case ok := <-done:
 			if !ok {
-				logger.BessLog.Errorln("error making GRPC calls")
+				logger.BessLog.Errorw("BESS gRPC call failed")
 
 				succeeded = false
 			}
 
 			calls--
 		case <-boom:
-			logger.BessLog.Infoln("timed out adding entries")
+			logger.BessLog.Infow("BESS entries not added in time")
 			return false, false
 		}
 	}

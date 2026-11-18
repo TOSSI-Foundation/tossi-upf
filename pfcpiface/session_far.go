@@ -6,7 +6,7 @@ package pfcpiface
 import (
 	"encoding/binary"
 
-	"github.com/Shiva-Marshall/tossi-upf/logger"
+	"github.com/TOSSI-Foundation/tossi-upf/logger"
 )
 
 // CreateFAR appends far to existing list of FARs in the session.
@@ -46,7 +46,7 @@ var (
 )
 
 func addEndMarker(farItem far, endMarkerList *[][]byte) {
-	logger.PfcpLog.Infoln("adding end marker for farID:", farItem.farID)
+	logger.PfcpLog.Infow("End marker added for a FAR", "far_id", farItem.farID)
 
 	packet := make([]byte, endMarkerSize)
 
@@ -89,8 +89,7 @@ func addEndMarker(farItem far, endMarkerList *[][]byte) {
 // This function handles fixed 20-byte IPv4 headers (no options) by summing all 10 16-bit words directly.
 func calculateIPv4Checksum(header []byte) uint16 {
 	if len(header) < ipv4HeaderSize {
-		logger.PfcpLog.Errorf("invalid IPv4 header length for checksum calculation: expected %d bytes, got %d bytes",
-			ipv4HeaderSize, len(header))
+		logger.PfcpLog.Errorw("IPv4 header length not valid for the checksum", "expected_bytes", ipv4HeaderSize, "bytes", len(header))
 		return 0
 	}
 

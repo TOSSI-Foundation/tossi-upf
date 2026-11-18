@@ -44,7 +44,7 @@ import "error.proto";
 
 package bess.pb;
 
-option go_package = "github.com/Shiva-Marshall/tossi-upf/pfcpiface/bess_pb";
+option go_package = "github.com/TOSSI-Foundation/tossi-upf/pfcpiface/bess_pb";
 
 message EmptyRequest {}
 

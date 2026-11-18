@@ -23,11 +23,24 @@ RUN apt-get update && \
     rm -rf /var/lib/apt/lists/*
 
 # Stage bess-build: build BESS from the imported source tree
+# CNDP 25.08 (pinned) for the BESS CNDP driver (AF_XDP ports): builds on Ubuntu 26.04 with gcc 15 once warnings are
+# not errors; bessd links it statically and the staging below carries its shared deps (libxdp, libbpf, json-c, libnl)
+ARG CNDP_COMMIT=97548c6a8e332797780c07c8f036689e35d37d52
+RUN apt-get update && apt-get install -y --no-install-recommends git meson ninja-build pkg-config libbsd-dev \
+    libjson-c-dev libnl-3-dev libnl-cli-3-dev libnuma-dev libpcap-dev libbpf-dev libxdp-dev libmosquitto-dev \
+    libelf-dev && rm -rf /var/lib/apt/lists/* && \
+    git clone -q https://github.com/CloudNativeDataPlane/cndp.git /cndp && cd /cndp && git checkout -q $CNDP_COMMIT && \
+    sed -i "s/werror=true/werror=false/; s/'-Werror',\?//g" meson.build && \
+    export CNE_DEST_DIR=/ && make -j16 && make install && ldconfig && pkg-config --modversion libcndp
+
 FROM builder AS bess-build
 
 ARG CPU=haswell
 ARG MAKEFLAGS
-ENV CPU=${CPU} MAKEFLAGS=${MAKEFLAGS} PLUGINS_DIR=plugins
+# the version bessd names in its TossiCore start line (core/Makefile: VERSION ?= git describe, and the build has
+# no .git); the image build passes it, as for the image's labels
+ARG VERSION=dev
+ENV CPU=${CPU} MAKEFLAGS=${MAKEFLAGS} PLUGINS_DIR=plugins VERSION=${VERSION}
 ENV PKG_CONFIG_PATH=/usr/lib/pkgconfig:/usr/lib/x86_64-linux-gnu/pkgconfig:/usr/local/lib/pkgconfig:/usr/local/lib/x86_64-linux-gnu/pkgconfig
 ENV BESS_LINK_DYNAMIC=1
 
@@ -237,6 +250,9 @@ RUN mkdir /bess_pb && \
 
 FROM golang:1.27.1-bookworm@sha256:648f440f42a0958804efb24df176f806f9d353b41f1c0627f666428e40310f6b AS pfcp-build
 ARG GOFLAGS
+# Tossi-libs (go.mod: replace => ../../Tossi-libs, so /Tossi-libs here) is a second input of the build:
+#   docker build --build-context tossilibs=<path to Tossi-libs> --target pfcp ...
+COPY --from=tossilibs . /Tossi-libs
 WORKDIR /pfcpiface
 
 COPY go.mod /pfcpiface/go.mod
@@ -246,8 +262,10 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 RUN if echo "$GOFLAGS" | grep -Eq "-mod=vendor"; then go mod download; fi
 
 COPY . /pfcpiface
+# the version and build the TossiCore start line names (set by the image build)
+ARG TOSSI_LDFLAGS
 RUN go mod tidy && \
-    CGO_ENABLED=0 go build $GOFLAGS -o /bin/pfcpiface ./cmd/pfcpiface
+    CGO_ENABLED=0 go build $GOFLAGS -ldflags "${TOSSI_LDFLAGS}" -o /bin/pfcpiface ./cmd/pfcpiface
 
 # Stage pfcp: runtime image of pfcp agent towards SMF
 FROM alpine:3.24@sha256:28bd5fe8b56d1bd048e5babf5b10710ebe0bae67db86916198a6eec434943f8b AS pfcp
