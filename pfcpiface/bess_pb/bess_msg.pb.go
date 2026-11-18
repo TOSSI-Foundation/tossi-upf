@@ -5067,7 +5067,7 @@ const file_bess_msg_proto_rawDesc = "" +
 	"\x12PauseWorkerRequest\x12\x10\n" +
 	"\x03wid\x18\x01 \x01(\x03R\x03wid\"'\n" +
 	"\x13ResumeWorkerRequest\x12\x10\n" +
-	"\x03wid\x18\x01 \x01(\x03R\x03widB7Z5github.com/Shiva-Marshall/tossi-upf/pfcpiface/bess_pbb\x06proto3"
+	"\x03wid\x18\x01 \x01(\x03R\x03widB9Z7github.com/TOSSI-Foundation/tossi-upf/pfcpiface/bess_pbb\x06proto3"
 
 var (
 	file_bess_msg_proto_rawDescOnce sync.Once

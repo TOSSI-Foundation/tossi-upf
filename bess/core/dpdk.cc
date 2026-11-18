@@ -31,6 +31,7 @@
 // POSSIBILITY OF SUCH DAMAGE.
 
 #include "dpdk.h"
+#include "tossi_log.h"
 
 #include <syslog.h>
 #include <unistd.h>
@@ -139,7 +140,7 @@ void init_eal(int dpdk_mb_per_socket, std::string nonworker_corelist) {
     rte_args.Append({"--iova-mode", FLAGS_iova});
 
   if (FLAGS_allow != "") {
-    LOG(INFO) << "FLAGS_allow value(s): " << FLAGS_allow;
+    LOG(INFO) << "DPDK allow list" << tossi::Fields("allow", FLAGS_allow);
     std::istringstream iss(FLAGS_allow);
     std::vector<std::string> pciAddresses;
     std::string temp;
@@ -149,7 +150,7 @@ void init_eal(int dpdk_mb_per_socket, std::string nonworker_corelist) {
     }
 
     for (const std::string &address : pciAddresses) {
-      LOG(INFO) << "PCI address is: " << address;
+      LOG(INFO) << "PCI address" << tossi::Fields("pci", address);
       rte_args.Append({"--allow", address});
     }
   }
@@ -208,7 +209,8 @@ void init_eal(int dpdk_mb_per_socket, std::string nonworker_corelist) {
   stdout = fopencookie(nullptr, "w", dpdk_log_init_funcs);
 
   disable_syslog();
-  LOG(INFO) << "Initializing DPDK EAL with options: " << rte_args.Dump();
+  LOG(INFO) << "Initializing DPDK EAL"
+            << tossi::Fields("options", rte_args.Dump());
   int ret = rte_eal_init(rte_args.Argc(), rte_args.Argv());
   if (ret < 0) {
     LOG(FATAL) << "rte_eal_init() failed: ret = " << ret

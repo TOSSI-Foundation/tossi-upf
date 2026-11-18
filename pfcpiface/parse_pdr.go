@@ -7,10 +7,11 @@ package pfcpiface
 import (
 	"errors"
 	"fmt"
+	tossilog "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 	"math"
 	"net"
 
-	"github.com/Shiva-Marshall/tossi-upf/logger"
+	"github.com/TOSSI-Foundation/tossi-upf/logger"
 	"github.com/wmnsk/go-pfcp/ie"
 )
 
@@ -392,15 +393,15 @@ func (p *pdr) parseUEAddressIE(ueAddrIE *ie.IE, ippool *IPPool) error {
 
 	if needAllocIP(ueIPaddr) {
 		/* alloc IPV6 if CHV6 is enabled : TBD */
-		logger.PfcpLog.Infof("UPF should alloc UE IP for SEID %v. CHV4 flag set", p.fseID)
+		logger.PfcpLog.Infow("UE address allocated by the UPF (CHV4 flag set)", "seid", p.fseID)
 
 		ueIP4, err = ippool.LookupOrAllocIP(p.fseID)
 		if err != nil {
-			logger.PfcpLog.Errorln("failed to allocate UE IP")
+			logger.PfcpLog.Errorw("UE address could not be allocated")
 			return err
 		}
 
-		logger.PfcpLog.Debugln("found or allocated new IP", ueIP4, "from pool", ippool)
+		logger.PfcpLog.Debugw("Found or allocated new IP from pool", "ue_ip4", tossilog.Lazy(ueIP4), "ippool", tossilog.Lazy(ippool))
 
 		p.allocIPFlag = true
 	} else {
@@ -469,7 +470,7 @@ func (p *pdr) parseApplicationID(ie *ie.IE, appPFDs map[string]appPFD) error {
 	}
 
 	if appID != apfd.appID {
-		logger.PfcpLog.Fatalln("mismatch in App ID", appID, apfd.appID)
+		logger.PfcpLog.Fatalw("Application ID mismatch", "app_id", appID, "pfd_app_id", apfd.appID)
 	}
 
 	for _, flowDesc := range apfd.flowDescs {
@@ -593,12 +594,12 @@ func (p *pdr) parsePDI(pdiIEs []*ie.IE, appPFDs map[string]appPFD, ippool *IPPoo
 		switch ie2.Type {
 		case ie.ApplicationID:
 			if err := p.parseApplicationID(ie2, appPFDs); err != nil {
-				logger.PfcpLog.Errorf("failed to parse Application ID IE: %v", err)
+				logger.PfcpLog.Errorw("Application ID IE could not be read", "error", err)
 				return err
 			}
 		case ie.SDFFilter:
 			if err := p.parseSDFFilter(ie2); err != nil {
-				logger.PfcpLog.Errorf("failed to parse SDF Filter IE: %v", err)
+				logger.PfcpLog.Errorw("SDF filter IE could not be read", "error", err)
 				return err
 			}
 		}
@@ -612,17 +613,17 @@ func (p *pdr) processBasicPDI(pdiIEs []*ie.IE, ippool *IPPool) error {
 		switch pdiIE.Type {
 		case ie.UEIPAddress:
 			if err := p.parseUEAddressIE(pdiIE, ippool); err != nil {
-				logger.PfcpLog.Errorf("failed to parse UE Address IE: %v", err)
+				logger.PfcpLog.Errorw("UE address IE could not be read", "error", err)
 				return err
 			}
 		case ie.SourceInterface:
 			if err := p.parseSourceInterfaceIE(pdiIE); err != nil {
-				logger.PfcpLog.Errorf("failed to parse Source Interface IE: %v", err)
+				logger.PfcpLog.Errorw("Source interface IE could not be read", "error", err)
 				return err
 			}
 		case ie.FTEID:
 			if err := p.parseFTEID(pdiIE); err != nil {
-				logger.PfcpLog.Errorf("failed to parse F-TEID IE: %v", err)
+				logger.PfcpLog.Errorw("F-TEID IE could not be read", "error", err)
 				return err
 			}
 		}
@@ -665,7 +666,7 @@ func (p *pdr) parsePDR(ie1 *ie.IE, seid uint64, appPFDs map[string]appPFD, ippoo
 		if x.Type == ie.QERID {
 			qerID, errRead := x.QERID()
 			if errRead != nil {
-				logger.PfcpLog.Errorln("qerID read failed")
+				logger.PfcpLog.Errorw("QER ID could not be read")
 				continue
 			} else {
 				p.qerIDList = append(p.qerIDList, qerID)
@@ -674,7 +675,7 @@ func (p *pdr) parsePDR(ie1 *ie.IE, seid uint64, appPFDs map[string]appPFD, ippoo
 	}
 	/*qerID, err := ie1.QERID()
 	if err != nil {
-		logger.PfcpLog.Errorln("could not read QER ID!")
+		logger.PfcpLog.Errorw("QER ID could not be read")
 	}*/
 
 	p.precedence = precedence
@@ -694,19 +695,19 @@ func (p *pdr) parseCorePDRFields(
 	var outerHeaderRemoval uint8
 	pdrID, err := ie1.PDRID()
 	if err != nil {
-		logger.PfcpLog.Errorln("could not read PDR ID!")
+		logger.PfcpLog.Errorw("PDR ID could not be read")
 		return 0, 0, 0, 0, err
 	}
 
 	precedence, err := ie1.Precedence()
 	if err != nil {
-		logger.PfcpLog.Errorln("could not read Precedence!")
+		logger.PfcpLog.Errorw("PDR precedence could not be read")
 		return 0, 0, 0, 0, err
 	}
 
 	pdi, err := ie1.PDI()
 	if err != nil {
-		logger.PfcpLog.Errorln("could not read PDI!")
+		logger.PfcpLog.Errorw("PDI could not be read")
 		return 0, 0, 0, 0, err
 	}
 
@@ -722,7 +723,7 @@ func (p *pdr) parseCorePDRFields(
 
 	farID, err := ie1.FARID()
 	if err != nil {
-		logger.PfcpLog.Errorln("could not read FAR ID!")
+		logger.PfcpLog.Errorw("FAR ID could not be read")
 		return 0, 0, 0, 0, err
 	}
 	return pdrID, precedence, farID, outerHeaderRemoval, nil

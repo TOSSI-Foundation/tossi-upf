@@ -34,7 +34,7 @@ syntax = "proto3";
 
 package bess.pb;
 
-option go_package = "github.com/Shiva-Marshall/tossi-upf/pfcpiface/bess_pb";
+option go_package = "github.com/TOSSI-Foundation/tossi-upf/pfcpiface/bess_pb";
 
 /// The Field message represents one field in a packet -- either stored in
 /// metadata or in the packet body.

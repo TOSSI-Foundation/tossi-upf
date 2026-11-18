@@ -7,9 +7,10 @@ import (
 	"encoding/json"
 	"net"
 	"os"
-	"regexp"
+	"strings"
 	"time"
 
+	"github.com/TOSSI-Foundation/tossi-upf/pkg/nrf"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
 )
@@ -45,6 +46,8 @@ type Conf struct {
 	EnableHBTimer            bool             `json:"enable_hbTimer"`
 	HeartBeatInterval        string           `json:"heart_beat_interval"`
 	N4Addr                   string           `json:"n4_addr"`
+	NRF                      nrf.Config       `json:"nrf"`
+	NupfEE                   NupfEEConfig     `json:"nupf_ee"`
 }
 
 // QciQosConfig : Qos configured attributes.
@@ -104,6 +107,7 @@ func validateConf(conf Conf) error {
 		"af_packet": {},
 		"dpdk":      {},
 		"sim":       {},
+		"cndp":      {}, // BESS CNDP ports (AF_XDP lports through CNDP)
 	}
 	if _, ok := validModes[conf.Mode]; !ok {
 		return ErrInvalidArgumentWithReason("conf.Mode", conf.Mode, "invalid mode")
@@ -113,6 +117,12 @@ func validateConf(conf Conf) error {
 		return err
 	}
 	if err := validateTimeouts(conf); err != nil {
+		return err
+	}
+	if err := conf.NRF.Validate(); err != nil {
+		return ErrInvalidArgumentWithReason("conf.NRF", conf.NRF.URI, err.Error())
+	}
+	if err := validateNupf(conf); err != nil {
 		return err
 	}
 
@@ -157,10 +167,44 @@ func validateTimeouts(conf Conf) error {
 	return nil
 }
 
-// Remove comments from JSONC file
+// Remove comments from JSONC file. Text inside strings is kept, so that a URL such as
+// "https://nrf:29510" is not taken for a comment.
 func removeComments(jsonc string) string {
-	commentRegex := regexp.MustCompile(`(?m)//.*$|/\*.*?\*/`)
-	return commentRegex.ReplaceAllString(jsonc, "")
+	var b strings.Builder
+	inString, escaped := false, false
+	for i := 0; i < len(jsonc); i++ {
+		c := jsonc[i]
+		switch {
+		case inString:
+			b.WriteByte(c)
+			if escaped {
+				escaped = false
+			} else if c == '\\' {
+				escaped = true
+			} else if c == '"' {
+				inString = false
+			}
+		case c == '"':
+			inString = true
+			b.WriteByte(c)
+		case strings.HasPrefix(jsonc[i:], "//"):
+			for i < len(jsonc) && jsonc[i] != '\n' {
+				i++
+			}
+			if i < len(jsonc) {
+				b.WriteByte('\n')
+			}
+		case strings.HasPrefix(jsonc[i:], "/*"):
+			end := strings.Index(jsonc[i+2:], "*/")
+			if end < 0 {
+				return b.String()
+			}
+			i += 2 + end + 1
+		default:
+			b.WriteByte(c)
+		}
+	}
+	return b.String()
 }
 
 // LoadConfigFile : parse jsonc file and populate corresponding struct

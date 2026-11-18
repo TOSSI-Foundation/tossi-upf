@@ -547,7 +547,7 @@ const file_ports_port_msg_proto_rawDesc = "" +
 	"txOuterTci\x12\x1a\n" +
 	"\bloopback\x18\b \x01(\bR\bloopback\x12\x19\n" +
 	"\bip_addrs\x18\t \x03(\tR\aipAddrsB\x06\n" +
-	"\x04cpidB7Z5github.com/Shiva-Marshall/tossi-upf/pfcpiface/bess_pbb\x06proto3"
+	"\x04cpidB9Z7github.com/TOSSI-Foundation/tossi-upf/pfcpiface/bess_pbb\x06proto3"
 
 var (
 	file_ports_port_msg_proto_rawDescOnce sync.Once

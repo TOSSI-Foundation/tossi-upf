@@ -6,6 +6,8 @@
 import argparse
 import ipaddress
 import logging
+import os
+import re
 import signal
 import sys
 import time
@@ -20,8 +22,52 @@ from pyroute2.netlink.rtnl.ndmsg import ndmsg
 from pyroute2.netlink.rtnl.rtmsg import rtmsg
 from scapy.all import ICMP, IP, send
 
-LOG_FORMAT = "%(asctime)s %(levelname)s %(message)s"
-logging.basicConfig(format=LOG_FORMAT, level=logging.INFO)
+class TossiFormatter(logging.Formatter):
+    """route_control's lines in the TossiCore form, the same as every TossiCore NF:
+    2026-11-04 07:13:38.123  UPF    ROUTES    INFO   Route added  route=10.0.0.0/24 module=coreRoutes
+    The time is UTC; from WARN up the code location follows. With colour: grey time and code location, orange NF,
+    the level in green, yellow or red, and the field names in soft violet."""
+
+    LEVELS = {"DEBUG": "DEBUG", "INFO": "INFO ", "WARNING": "WARN ", "ERROR": "ERROR", "CRITICAL": "FATAL"}
+    LEVEL_COLOURS = {"DEBUG": "\x1b[90m", "INFO": "\x1b[32m", "WARNING": "\x1b[33m"}
+    RESET, GREY, ORANGE, RED, KEY = "\x1b[0m", "\x1b[90m", "\x1b[38;5;208m", "\x1b[31m", "\x1b[38;5;139m"
+    FIELD = re.compile(r"(?<= )([A-Za-z_][\w.]*)=")
+
+    def __init__(self, colour: bool):
+        super().__init__()
+        self.colour = colour
+
+    def paint(self, text: str, colour: str) -> str:
+        return colour + text + self.RESET if self.colour else text
+
+    def format(self, record: logging.LogRecord) -> str:
+        when = time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(record.created)) + f".{int(record.msecs):03d}"
+        level = self.LEVELS.get(record.levelname, record.levelname[:5].ljust(5))
+        msg = record.getMessage().rstrip().replace("\n", "\\n")
+        if self.colour and "  " in msg:          # the fields after the sentence's two spaces: keys in violet
+            sentence, fields = msg.split("  ", 1)
+            msg = sentence + "  " + self.FIELD.sub(lambda m: self.paint(m.group(1) + "=", self.KEY), " " + fields)[1:]
+        line = (f"{self.paint(when, self.GREY)}  {self.paint('UPF  ', self.ORANGE)}  {'ROUTES':<8}  "
+                f"{self.paint(level, self.LEVEL_COLOURS.get(record.levelname, self.RED))}  {msg}")
+        if record.levelno >= logging.WARNING:
+            line += "  " + self.paint(f"({os.path.basename(record.pathname)}:{record.lineno})", self.GREY)
+        if record.exc_info:
+            line += "\n" + self.formatException(record.exc_info)
+        return line
+
+
+def colour_wanted() -> bool:
+    """TOSSI_LOG_COLOR=always or never decides; otherwise colour only when NO_COLOR is not set and stderr (where the
+    lines go) is a terminal."""
+    mode = os.environ.get("TOSSI_LOG_COLOR", "")
+    if mode in ("always", "never"):
+        return mode == "always"
+    return not os.environ.get("NO_COLOR") and sys.stderr.isatty()
+
+
+_handler = logging.StreamHandler()
+_handler.setFormatter(TossiFormatter(colour_wanted()))
+logging.basicConfig(level=logging.INFO, handlers=[_handler])
 logger = logging.getLogger(__name__)
 
 KEY_NETWORK_LAYER_DEST_ADDR = "NDA_DST"
@@ -82,15 +128,15 @@ class BessController:
                     bess.connect(grpc_url=ip + ":" + port)
             except BESS.RPCError:
                 logger.error(
-                    "Error connecting to BESS daemon. Retrying in %s sec...",
+                    "BESS daemon not reachable, retrying  retry_in_s=%s",
                     self.SLEEP_S,
                 )
                 time.sleep(self.SLEEP_S)
             except Exception as e:
-                logger.exception("Error connecting to BESS daemon")
+                logger.exception("BESS daemon not reachable")
                 raise BessControllerError("BESS connection failure.") from e
             else:
-                logger.info("Connected to BESS daemon")
+                logger.info("Connected to the BESS daemon")
                 return bess
         raise BessControllerError(
             f"BESS connection failure after {self.MAX_RETRIES} attempts."
@@ -121,7 +167,7 @@ class BessController:
                 )
             except Exception:
                 logger.exception(
-                    "Error adding route entry %s/%i in %s. Retrying in %i sec...",
+                    "Route could not be added, retrying  route=%s/%i module=%s retry_in_s=%i",
                     route_entry.dest_prefix,
                     route_entry.prefix_len,
                     module_name,
@@ -130,7 +176,7 @@ class BessController:
                 time.sleep(self.SLEEP_S)
             else:
                 logger.info(
-                    "Route entry %s/%i added to %s",
+                    "Route added  route=%s/%i module=%s",
                     route_entry.dest_prefix,
                     route_entry.prefix_len,
                     module_name,
@@ -164,13 +210,13 @@ class BessController:
                 )
             except Exception:
                 logger.exception(
-                    "Error deleting route entry for %s. Retrying in %i sec...",
+                    "Route could not be deleted, retrying  module=%s retry_in_s=%i",
                     route_module,
                     self.SLEEP_S,
                 )
                 time.sleep(self.SLEEP_S)
             else:
-                logger.info("Route entry deleted for %s", route_module)
+                logger.info("Route deleted  module=%s", route_module)
                 break
             finally:
                 self._bess.resume_all()
@@ -199,7 +245,7 @@ class BessController:
                 )
             except BESS.Error as e:
                 if e.code == errno.EEXIST:
-                    logger.error("Module %s already exists", module_name)
+                    logger.error("BESS module already exists  module=%s", module_name)
                     break
                 else:
                     raise BessControllerError(
@@ -207,13 +253,13 @@ class BessController:
                     )
             except Exception:
                 logger.exception(
-                    "Error creating update module %s, retrying in %i secs",
+                    "Update module could not be created, retrying  module=%s retry_in_s=%i",
                     module_name,
                     self.SLEEP_S,
                 )
                 time.sleep(self.SLEEP_S)
             else:
-                logger.info("Add Update module %s successfully", module_name)
+                logger.info("Update module added  module=%s", module_name)
                 break
             finally:
                 self._bess.resume_all()
@@ -234,9 +280,9 @@ class BessController:
                 self._bess.pause_all()
                 self._bess.connect_modules(module, next_module, ogate, igate)
             except BESS.Error as e:
-                logger.exception("Got BESS error")
+                logger.exception("BESS returned an error")
                 if e.code == errno.EBUSY:
-                    logger.error("Got code EBUSY. Retrying in %i secs...", self.SLEEP_S)
+                    logger.error("BESS busy (EBUSY), retrying  retry_in_s=%i", self.SLEEP_S)
                     time.sleep(self.SLEEP_S)
                 else:
                     raise BessControllerError(
@@ -244,7 +290,7 @@ class BessController:
                     )
             except Exception:
                 logger.exception(
-                    "Error linking module: %s:%i->%i/%s. Retrying in %s secs...",
+                    "Modules could not be linked, retrying  module=%s ogate=%i igate=%i next_module=%s retry_in_s=%s",
                     module,
                     ogate,
                     igate,
@@ -254,7 +300,7 @@ class BessController:
                 time.sleep(self.SLEEP_S)
             else:
                 logger.info(
-                    "Module %s:%i->%i/%s linked",
+                    "Modules linked  module=%s ogate=%i igate=%i next_module=%s",
                     module,
                     ogate,
                     igate,
@@ -280,13 +326,13 @@ class BessController:
                 self._bess.destroy_module(module_name)
             except Exception:
                 logger.exception(
-                    "Error destroying module %s. Retrying in %i sec...",
+                    "BESS module could not be destroyed, retrying  module=%s retry_in_s=%i",
                     module_name,
                     self.SLEEP_S,
                 )
                 time.sleep(self.SLEEP_S)
             else:
-                logger.info("Module %s destroyed", module_name)
+                logger.info("BESS module destroyed  module=%s", module_name)
                 break
             finally:
                 self._bess.resume_all()
@@ -351,13 +397,13 @@ class RouteController:
             ndmsg,
             self._netlink_neighbor_handler,
         )
-        logger.info("Registered netlink event handlers...")
+        logger.info("Netlink event handlers registered")
 
     def start_pinging_missing_entries(self) -> None:
         """Starts a new thread for ping missing entries."""
         if not self._ping_missing_thread or not self._ping_missing_thread.is_alive():
             self._ping_missing_thread.start()
-            logger.info("Ping missing entries thread started")
+            logger.info("ARP probe thread started")
 
     def bootstrap_routes(self) -> None:
         """Goes through all routes and handles new ones."""
@@ -379,7 +425,7 @@ class RouteController:
             return
         if not (next_hop_mac := fetch_mac(self._ndb, route_entry.next_hop_ip)):
             logger.info(
-                "mac address of the next hop %s is not stored in ARP table. Probing...",
+                "Next hop not in the ARP table: probing  next_hop=%s",
                 route_entry.next_hop_ip,
             )
             self._probe_addr(route_entry)
@@ -407,12 +453,12 @@ class RouteController:
                 )
 
             except Exception:
-                logger.exception("Error adding route entry to BESS: %s", route_entry)
+                logger.exception("Route could not be added to BESS  route_entry=%s", route_entry)
                 return
 
             if route_entry.next_hop_ip is not None:
                 if not self._neighbor_cache.get(route_entry.next_hop_ip):
-                    logger.info("Neighbor entry does not exist, creating modules.")
+                    logger.info("No neighbor entry: creating its modules")
                     update_module_name = get_update_module_name(
                         route_entry.interface,
                         next_hop_mac,
@@ -438,9 +484,9 @@ class RouteController:
 
                 self._neighbor_cache[route_entry.next_hop_ip].route_count += 1
             else:
-                logger.warning("next_hop_ip is None, cannot add neighbor")
+                logger.warning("Neighbor not added: no next hop IP")
         else:
-            logger.warning("interface is None, cannot get route module name")
+            logger.warning("No route module: no interface")
 
     def _create_update_module(
         self,
@@ -461,7 +507,7 @@ class RouteController:
                 gateway_mac=mac_in_hexadecimal,
             )
         except Exception:
-            logger.exception("Error creating update module %s", update_module_name)
+            logger.exception("Update module could not be created  module=%s", update_module_name)
             return
 
     def add_unresolved_new_neighbor(self, netlink_message: dict) -> None:
@@ -482,7 +528,7 @@ class RouteController:
             if route_entry.next_hop_ip is not None:
                 del self._unresolved_arp_queries_cache[route_entry.next_hop_ip]
             else:
-                logger.warning("next_hop_ip is None, cannot delete from cache")
+                logger.warning("Neighbor cache entry not deleted: no next hop IP")
 
     def _create_module_links(
         self,
@@ -505,7 +551,7 @@ class RouteController:
             )
         except Exception:
             logger.exception(
-                "Error linking module % s to module % s",
+                "Modules could not be linked  module=%s next_module=%s",
                 update_module_name,
                 route_module_name,
             )
@@ -517,7 +563,7 @@ class RouteController:
             )
         except Exception:
             logger.exception(
-                "Error linking module %s to module %s",
+                "Modules could not be linked  module=%s next_module=%s",
                 update_module_name,
                 merge_module_name,
             )
@@ -530,7 +576,7 @@ class RouteController:
                 try:
                     self._bess_controller.delete_module_route_entry(route_entry)
                 except Exception:
-                    logger.exception("Error deleting route entry %s", route_entry)
+                    logger.exception("Route could not be deleted  route_entry=%s", route_entry)
                     return
 
                 next_hop.route_count -= 1
@@ -548,34 +594,34 @@ class RouteController:
                                 self._bess_controller.delete_module(update_module_name)
                             except Exception:
                                 logger.exception(
-                                    "Error deleting update module %s",
+                                    "Update module could not be deleted  module=%s",
                                     update_module_name,
                                 )
                                 return
 
-                            logger.info("Module deleted %s", update_module_name)
+                            logger.info("BESS module deleted  module=%s", update_module_name)
 
                             del self._neighbor_cache[route_entry.next_hop_ip]
-                            logger.info("Deleted item from neighbor cache")
+                            logger.info("Neighbor cache entry deleted")
                         else:
                             logger.warning(
-                                "MAC address is None, cannot get update module name"
+                                "No update module: no MAC address"
                             )
                     else:
                         logger.warning(
-                            "Interface is None, cannot get route module name"
+                            "No route module: no interface"
                         )
                 else:
                     logger.info(
-                        "Route count for %s decremented to %i",
+                        "Route count of a next hop decreased  next_hop=%s routes=%i",
                         route_entry.next_hop_ip,
                         next_hop.route_count,
                     )
                     self._neighbor_cache[route_entry.next_hop_ip] = next_hop
             else:
-                logger.info("Neighbor %s does not exist", route_entry.next_hop_ip)
+                logger.info("Neighbor does not exist  next_hop=%s", route_entry.next_hop_ip)
         else:
-            logger.warning("next_hop_ip is None, cannot delete route entry")
+            logger.warning("Route not deleted: no next hop IP")
 
     def _ping_missing_entries(self):
         """Pings missing entries every 10 seconds.
@@ -586,13 +632,13 @@ class RouteController:
         while True:
             with self._lock:
                 missing_arp_entries = list(self._unresolved_arp_queries_cache.keys())
-                logger.info("Missing ARP entries: %s", missing_arp_entries)
+                logger.info("ARP entries missing  next_hops=%s", ",".join(str(ip) for ip in missing_arp_entries))
             for ip in missing_arp_entries:
                 try:
                     send_ping(ip)
                 except Exception:
-                    logger.exception("Error when pinging %s", ip)
-            logger.info("Finished pinging missing ARP entries. Sleeping...")
+                    logger.exception("Ping failed  ip=%s", ip)
+            logger.info("Missing ARP entries probed: sleeping")
             time.sleep(10)
 
     def _probe_addr(self, route_entry: RouteEntry) -> None:
@@ -604,10 +650,10 @@ class RouteController:
         """
         if route_entry.next_hop_ip is not None:
             self._unresolved_arp_queries_cache[route_entry.next_hop_ip] = route_entry
-            logger.info("Adding entry %s in arp table by pinging", route_entry)
+            logger.info("Adding an ARP entry by pinging  route_entry=%s", route_entry)
             send_ping(route_entry.next_hop_ip)
         else:
-            logger.warning("next_hop_ip is None, cannot add to arp table")
+            logger.warning("ARP entry not added: no next hop IP")
 
     def _get_gate_idx(self, route_entry: RouteEntry, module_name: str) -> int:
         """Get gate index for a route module.
@@ -632,15 +678,15 @@ class RouteController:
         """Listens for netlink neighbor events and handles them (async for pyroute2 compatibility)."""
         netlink_message = args[-1] if len(args) > 0 else kwargs.get("netlink_message")
         if netlink_message is None:
-            logger.error("No netlink message received in neighbor handler.")
+            logger.error("Neighbor handler got no netlink message")
             return
         try:
             event = netlink_message.get("event")
         except Exception:
-            logger.exception("Error parsing netlink message")
+            logger.exception("Netlink message could not be parsed")
             return
 
-        logger.info("%s netlink event received.", event)
+        logger.info("Netlink event received  event=%s", event)
 
         if event == KEY_NEW_NEIGHBOR_ACTION:
             with self._lock:
@@ -650,15 +696,15 @@ class RouteController:
         """Listens for netlink route events and handles them (async for pyroute2 compatibility)."""
         netlink_message = args[-1] if len(args) > 0 else kwargs.get("netlink_message")
         if netlink_message is None:
-            logger.error("No netlink message received in route handler.")
+            logger.error("Route handler got no netlink message")
             return
         try:
             event = netlink_message.get("event")
         except (KeyError, AttributeError, TypeError):
-            logger.error("Netlink message does not include an event.")
+            logger.error("Netlink message has no event")
             return
 
-        logger.info("%s netlink event received.", event)
+        logger.info("Netlink event received  event=%s", event)
         route_entry = self._parse_route_entry_msg(netlink_message)
         if event == KEY_NEW_ROUTE_ACTION and route_entry:
             with self._lock:
@@ -670,7 +716,7 @@ class RouteController:
 
     def cleanup(self, number: int) -> None:
         """Unregisters the netlink event handlers and exits."""
-        logger.info("Received: %i Exiting", number)
+        logger.info("Signal received: exiting  signal=%i", number)
         self._ndb.task_manager.unregister_handler(
             rtmsg,
             self._netlink_route_handler,
@@ -679,7 +725,7 @@ class RouteController:
             ndmsg,
             self._netlink_neighbor_handler,
         )
-        logger.info("Unregistered netlink event listener callback")
+        logger.info("Netlink event listener unregistered")
         sys.exit()
 
     def reconfigure(self, number: int) -> None:
@@ -692,7 +738,7 @@ class RouteController:
             self._module_gate_count_cache.clear()
         self.bootstrap_routes()
         signal.pause()
-        logger.info("Received: %i reconfigured", number)
+        logger.info("Signal received: reconfiguring  signal=%i", number)
 
     def _parse_route_entry_msg(self, route_entry: dict) -> RouteEntry | None:
         """Parses a route entry message.
@@ -707,7 +753,7 @@ class RouteController:
         try:
             attr_dict = dict(route_entry["attrs"])
         except (ValueError, KeyError):
-            logger.exception("Error parsing route entry message")
+            logger.exception("Route entry message could not be parsed")
             return None
 
         if not (next_hop_ip := attr_dict.get(KEY_DESTINATION_GATEWAY_IP)):
@@ -723,7 +769,7 @@ class RouteController:
         try:
             interface_index = int(interface_value)
         except ValueError:
-            logger.exception("Interface value is not convertible to int")
+            logger.exception("Interface value is not a number")
             return None
 
         interface = self._ndb.interfaces[interface_index].get("ifname")
@@ -786,7 +832,7 @@ def validate_ipv4(ip: str | None) -> bool:
             return False
         return isinstance(ipaddress.ip_address(ip), ipaddress.IPv4Address)
     except ValueError:
-        logger.error("The IP address %s is invalid", ip)
+        logger.error("IP address not valid  ip=%s", ip)
         return False
 
 
@@ -797,7 +843,7 @@ def send_ping(neighbor_ip):
     effect of populating the arp table entry for neighbor_ip.
     """
     send(IP(dst=neighbor_ip) / ICMP())
-    logger.info("Sent ping to %s", neighbor_ip)
+    logger.info("Ping sent  ip=%s", neighbor_ip)
 
 
 def fetch_mac(ndb: NDB, target_ip: str | None) -> str | None:
@@ -814,12 +860,12 @@ def fetch_mac(ndb: NDB, target_ip: str | None) -> str | None:
     for neighbor in neighbors:
         if neighbor["dst"] == target_ip:
             logger.info(
-                "Mac address found for %s, Mac: %s",
+                "MAC address found  ip=%s mac=%s",
                 target_ip,
                 neighbor["lladdr"],
             )
             return neighbor["lladdr"]
-    logger.info("Mac address not found for %s", target_ip)
+    logger.info("MAC address not found  ip=%s", target_ip)
     return None
 
 
@@ -857,10 +903,11 @@ def register_signal_handlers(controller: RouteController) -> None:
     signal.signal(signal.SIGHUP, lambda number, _: controller.reconfigure(number))
     signal.signal(signal.SIGINT, lambda number, _: controller.cleanup(number))
     signal.signal(signal.SIGTERM, lambda number, _: controller.cleanup(number))
-    logger.info("Registered signals handlers.")
+    logger.info("Signal handlers registered")
 
 
 if __name__ == "__main__":
+    logger.info("TossiCore UPF route control starting  times=UTC")
     interface_arg, ip_arg, port_arg = parse_args()
     ipr = IPRoute()
     ndb = NDB()
@@ -875,5 +922,5 @@ if __name__ == "__main__":
     route_controller.register_handlers()
     route_controller.start_pinging_missing_entries()
     register_signal_handlers(controller=route_controller)
-    logger.info("Sleep until a signal is received")
+    logger.info("Waiting for a signal")
     signal.pause()

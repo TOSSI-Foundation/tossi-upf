@@ -4,18 +4,18 @@
 package pfcpiface
 
 import (
-	"github.com/Shiva-Marshall/tossi-upf/logger"
+	"github.com/TOSSI-Foundation/tossi-upf/logger"
 	"github.com/wmnsk/go-pfcp/ie"
 	"github.com/wmnsk/go-pfcp/message"
 )
 
 func addPdrInfo(msg *message.SessionEstablishmentResponse, pdrs []pdr) {
-	logger.PfcpLog.Infoln("add PDRs with UPF alloc IPs to Establishment response")
-	logger.PfcpLog.Infoln("PDRs:", pdrs)
+	logger.PfcpLog.Infow("Adding the PDRs with UPF-allocated addresses to the establishment response")
+	logger.PfcpLog.Infow("PDRs in the establishment response", "pdrs", pdrs)
 	for _, pdr := range pdrs {
-		logger.PfcpLog.Infoln("pdrID:", pdr.pdrID)
+		logger.PfcpLog.Infow("PDR in the establishment response", "pdr_id", pdr.pdrID)
 		if pdr.UPAllocateFteid {
-			logger.PfcpLog.Infoln("adding PDR with tunnel TEID:", pdr.tunnelTEID)
+			logger.PfcpLog.Infow("Created PDR with a UPF-allocated TEID", "teid", pdr.tunnelTEID)
 			msg.CreatedPDR = append(msg.CreatedPDR,
 				ie.NewCreatedPDR(
 					ie.NewPDRID(uint16(pdr.pdrID)),
@@ -23,10 +23,10 @@ func addPdrInfo(msg *message.SessionEstablishmentResponse, pdrs []pdr) {
 				))
 		}
 		if pdr.allocIPFlag && (pdr.srcIface == core) {
-			logger.PfcpLog.Debugln("pdrID:", pdr.pdrID)
+			logger.PfcpLog.Debugw("PDR in the establishment response", "pdr_id", pdr.pdrID)
 			var flags uint8 = 0x02
 			ueIP := int2ip(pdr.ueAddress)
-			logger.PfcpLog.Debugln("ueIP:", ueIP.String())
+			logger.PfcpLog.Debugw("UeIP", "ue_ip", ueIP.String())
 			msg.CreatedPDR = append(msg.CreatedPDR,
 				ie.NewCreatedPDR(
 					ie.NewPDRID(uint16(pdr.pdrID)),

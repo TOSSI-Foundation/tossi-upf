@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Shiva-Marshall/tossi-upf/logger"
+	"github.com/TOSSI-Foundation/tossi-upf/logger"
 )
 
 const (
@@ -102,7 +102,7 @@ func (ipf *ipFilterRule) String() string {
 
 func parseFlowDesc(flowDesc, ueIP string) (*ipFilterRule, error) {
 	parseLog := logger.PfcpLog.With("flow-description", flowDesc, "ue-address", ueIP)
-	parseLog.Debugln("parsing flow description")
+	parseLog.Debugw("Parsing flow description")
 
 	ipf := newIpFilterRule()
 
@@ -149,12 +149,12 @@ func parseFlowDesc(flowDesc, ueIP string) (*ipFilterRule, error) {
 	}
 
 	parseLog = parseLog.With("ip-filter", ipf)
-	parseLog.Debugln("flow description parsed successfully")
+	parseLog.Debugw("Flow description parsed successfully")
 
 	return ipf, nil
 }
 
-func processFlowFields(fields []string, ipf *ipFilterRule, parseLog interface{ Errorln(...interface{}) }, xform func(int)) error {
+func processFlowFields(fields []string, ipf *ipFilterRule, parseLog interface{ Errorw(string, ...interface{}) }, xform func(int)) error {
 	for i := 3; i < len(fields); i++ {
 		switch fields[i] {
 		case "from":
@@ -166,7 +166,7 @@ func processFlowFields(fields []string, ipf *ipFilterRule, parseLog interface{ E
 
 			err := ipf.src.parseNet(fields[i])
 			if err != nil {
-				parseLog.Errorln(err)
+				parseLog.Errorw("SDF source address could not be read", "error", err)
 				return err
 			}
 
@@ -178,7 +178,7 @@ func processFlowFields(fields []string, ipf *ipFilterRule, parseLog interface{ E
 				xform(i)
 				err := ipf.src.parsePort(fields[i])
 				if err != nil {
-					parseLog.Errorln("src port parse failed", err)
+					parseLog.Errorw("SDF source port could not be read", "error", err)
 					return err
 				}
 			}
@@ -191,7 +191,7 @@ func processFlowFields(fields []string, ipf *ipFilterRule, parseLog interface{ E
 
 			err := ipf.dst.parseNet(fields[i])
 			if err != nil {
-				parseLog.Errorln(err)
+				parseLog.Errorw("SDF destination address could not be read", "error", err)
 				return err
 			}
 
@@ -203,7 +203,7 @@ func processFlowFields(fields []string, ipf *ipFilterRule, parseLog interface{ E
 				xform(i)
 				err := ipf.dst.parsePort(fields[i])
 				if err != nil {
-					parseLog.Errorln("dst port parse failed", err)
+					parseLog.Errorw("SDF destination port could not be read", "error", err)
 					return err
 				}
 			}
