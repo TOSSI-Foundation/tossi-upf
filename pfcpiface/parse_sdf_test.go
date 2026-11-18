@@ -8,7 +8,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/Shiva-Marshall/tossi-upf/logger"
+	"github.com/TOSSI-Foundation/tossi-upf/logger"
 )
 
 const (

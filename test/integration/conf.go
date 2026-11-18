@@ -6,7 +6,7 @@ package integration
 import (
 	"runtime"
 
-	"github.com/Shiva-Marshall/tossi-upf/pfcpiface"
+	"github.com/TOSSI-Foundation/tossi-upf/pfcpiface"
 	"go.uber.org/zap"
 )
 

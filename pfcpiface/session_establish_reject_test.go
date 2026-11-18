@@ -7,7 +7,7 @@ import (
 	"net"
 	"testing"
 
-	"github.com/Shiva-Marshall/tossi-upf/pfcpiface/metrics"
+	"github.com/TOSSI-Foundation/tossi-upf/pfcpiface/metrics"
 	"github.com/wmnsk/go-pfcp/ie"
 	"github.com/wmnsk/go-pfcp/message"
 )

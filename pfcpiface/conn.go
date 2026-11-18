@@ -12,8 +12,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/Shiva-Marshall/tossi-upf/logger"
-	"github.com/Shiva-Marshall/tossi-upf/pfcpiface/metrics"
+	"github.com/TOSSI-Foundation/tossi-upf/logger"
+	"github.com/TOSSI-Foundation/tossi-upf/pfcpiface/metrics"
 	reuse "github.com/libp2p/go-reuseport"
 	"github.com/wmnsk/go-pfcp/ie"
 )
@@ -93,7 +93,7 @@ func (pConn *PFCPConn) startHeartBeatMonitor() {
 	for {
 		select {
 		case <-hbCtx.Done():
-			logger.PfcpLog.Infoln("cancel HeartBeat Timer", pConn.RemoteAddr().String())
+			logger.PfcpLog.Infow("PFCP heartbeat timer stopped", "smf_addr", pConn.RemoteAddr().String())
 			heartBeatExpiryTimer.Stop()
 			return
 		case <-pConn.hbReset:
@@ -110,7 +110,7 @@ func (pConn *PFCPConn) startHeartBeatMonitor() {
 				return
 			}
 
-			logger.PfcpLog.Debugln("HeartBeat Interval Timer Expired", pConn.RemoteAddr().String())
+			logger.PfcpLog.Debugw("HeartBeat Interval Timer Expired", "p_conn", pConn.RemoteAddr().String())
 
 			r := pConn.getHeartBeatRequest()
 
@@ -127,7 +127,7 @@ func (pConn *PFCPConn) startHeartBeatMonitor() {
 func (node *PFCPNode) NewPFCPConn(lAddr, rAddr string, buf []byte) *PFCPConn {
 	conn, err := reuse.Dial("udp", lAddr, rAddr)
 	if err != nil {
-		logger.PfcpLog.Errorln("dial socket failed", err)
+		logger.PfcpLog.Errorw("PFCP socket could not be opened", "error", err)
 	}
 
 	ts := recoveryTS{
@@ -135,7 +135,7 @@ func (node *PFCPNode) NewPFCPConn(lAddr, rAddr string, buf []byte) *PFCPConn {
 	}
 
 	// TODO: Get SEID range from PFCPNode for this PFCPConn
-	logger.PfcpLog.Infoln("created PFCPConn from:", conn.LocalAddr(), "to:", conn.RemoteAddr())
+	logger.PfcpLog.Infow("PFCP connection created", "local", conn.LocalAddr(), "remote", conn.RemoteAddr())
 
 	rng := rand.New(rand.NewSource(time.Now().UnixNano())) // #nosec G404
 
@@ -174,7 +174,7 @@ func (node *PFCPNode) NewPFCPConn(lAddr, rAddr string, buf []byte) *PFCPConn {
 			node.connWg.Done()
 			// Remove from map when done
 			node.pConns.Delete(rAddr)
-			logger.PfcpLog.Infoln("removed connection to", rAddr)
+			logger.PfcpLog.Infow("PFCP connection removed", "smf_addr", rAddr)
 		}()
 
 		p.Serve()
@@ -223,14 +223,13 @@ func (pConn *PFCPConn) Serve() {
 
 			err := pConn.SetReadDeadline(time.Now().Add(pConn.upf.readTimeout))
 			if err != nil {
-				logger.PfcpLog.Errorf("failed to set read timeout: %v", err)
+				logger.PfcpLog.Errorw("PFCP read timeout could not be set", "error", err)
 			}
 
 			n, err := pConn.Read(recvBuf)
 			if err != nil {
 				if netErr, ok := err.(net.Error); ok && netErr.Timeout() {
-					logger.PfcpLog.Infof("read timeout for connection %v<->%v, is the SMF still alive?",
-						pConn.LocalAddr(), pConn.RemoteAddr())
+					logger.PfcpLog.Infow("PFCP read timeout: is the SMF still alive?", "local", pConn.LocalAddr(), "smf_addr", pConn.RemoteAddr())
 					connTimeout <- struct{}{}
 					return
 				}
@@ -307,11 +306,11 @@ func (pConn *PFCPConn) executeShutdown() {
 
 	err := pConn.Close()
 	if err != nil {
-		logger.PfcpLog.Errorln("failed to close PFCP connection")
+		logger.PfcpLog.Errorw("PFCP connection could not be closed")
 		return
 	}
 
-	logger.PfcpLog.Infoln("shutdown complete for", rAddr)
+	logger.PfcpLog.Infow("PFCP connection shut down", "smf_addr", rAddr)
 }
 
 // IsShutdown returns true if the connection has been shutdown

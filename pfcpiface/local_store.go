@@ -6,7 +6,7 @@ package pfcpiface
 import (
 	"sync"
 
-	"github.com/Shiva-Marshall/tossi-upf/logger"
+	"github.com/TOSSI-Foundation/tossi-upf/logger"
 )
 
 type InMemoryStore struct {
@@ -60,7 +60,7 @@ func (i *InMemoryStore) DeleteAllSessions() bool {
 		return true
 	})
 
-	logger.PfcpLog.Debugln("all PFCP sessions removed from local store")
+	logger.PfcpLog.Debugw("All PFCP sessions removed from local store")
 
 	return true
 }

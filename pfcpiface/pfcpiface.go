@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"flag"
+	"fmt"
 	"net/http"
 	"os"
 	"os/signal"
@@ -14,7 +15,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/Shiva-Marshall/tossi-upf/logger"
+	"github.com/TOSSI-Foundation/tossi-upf/logger"
 )
 
 var simulate = simModeDisable
@@ -35,6 +36,9 @@ type PFCPIface struct {
 
 	uc *upfCollector
 	nc *PfcpNodeCollector
+
+	nrf  *nrfAgent
+	nupf *nupfService
 
 	mu sync.Mutex
 }
@@ -66,18 +70,19 @@ func (p *PFCPIface) mustInit() {
 	httpMux := http.NewServeMux()
 
 	setupConfigHandler(httpMux, p.upf)
+	p.setupNupf(httpMux)
 
 	var err error
 
 	p.uc, p.nc, err = setupProm(httpMux, p.upf, p.node)
 	if err != nil {
-		logger.PfcpLog.Fatalln("setupProm failed", err)
+		logger.PfcpLog.Fatalw("Metrics could not be set up", "error", err)
 	}
 
 	// Note: due to error with golangci-lint ("Error: G112: Potential Slowloris Attack
 	// because ReadHeaderTimeout is not configured in the http.Server (gosec)"),
 	// the ReadHeaderTimeout is set to the same value as in nginx (client_header_timeout)
-	p.httpSrv = &http.Server{Addr: p.httpEndpoint, Handler: httpMux, ReadHeaderTimeout: 60 * time.Second}
+	p.httpSrv = &http.Server{Addr: p.httpEndpoint, Handler: httpMux, ReadHeaderTimeout: 60 * time.Second, Protocols: p.httpProtocols()}
 }
 
 func (p *PFCPIface) Run() {
@@ -93,11 +98,14 @@ func (p *PFCPIface) Run() {
 
 	go func() {
 		if err := p.httpSrv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			logger.PfcpLog.Fatalln("http server failed", err)
+			logger.PfcpLog.Fatalw("HTTP server failed", "error", err)
 		}
 
-		logger.PfcpLog.Infoln("http server closed")
+		logger.PfcpLog.Infow("HTTP server closed")
 	}()
+
+	p.startNupf()
+	p.startNRF()
 
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, os.Interrupt)
@@ -105,7 +113,7 @@ func (p *PFCPIface) Run() {
 
 	go func() {
 		oscall := <-sig
-		logger.PfcpLog.Infof("system call received: %+v", oscall)
+		logger.PfcpLog.Infow("Signal received", "signal", fmt.Sprint(oscall))
 		p.Stop()
 	}()
 
@@ -124,8 +132,11 @@ func (p *PFCPIface) Stop() {
 	}()
 
 	if err := p.httpSrv.Shutdown(ctxHttpShutdown); err != nil {
-		logger.PfcpLog.Errorln("failed to shutdown http:", err)
+		logger.PfcpLog.Errorw("HTTP server could not be shut down", "error", err)
 	}
+
+	p.stopNRF()
+	p.stopNupf()
 
 	p.node.Stop()
 

@@ -74,7 +74,7 @@ ALWAYS_DYN_LIBS := -lpcap -lpthread -ldl -lgrpc++ -lgrpc -lgpr -labsl_synchroniz
 # These libraries are not supported by pkg-config.
 ALWAYS_LIBS := -lgflags -lnuma
 # If pkg-config is available, we just need a list of the dependencies.
-PKG_CONFIG_DEPS := libdpdk libglog protobuf
+PKG_CONFIG_DEPS := libdpdk libglog protobuf libcndp
 # If pkg-config is not available, we need to list the libs we depend on.
 NO_PKG_CONFIG_LIBS := -lglog -lgflags -lprotobuf
 # If pkg-config is not available and we're static linking, we also need
@@ -101,6 +101,9 @@ endif
 # -MMD dependency recording (should we use -MD?).
 COREDIR := $(abspath .)
 CPU ?= native
+# glog 0.6 offers its custom line prefix (google::LogMessageInfo, the 3-argument InitGoogleLogging) only with
+# GLOG_CUSTOM_PREFIX_SUPPORT, which its CMake package sets and pkg-config does not: bessd's TossiCore lines use it
+CXXFLAGS += -DGLOG_CUSTOM_PREFIX_SUPPORT
 CXXFLAGS += -std=c++17 -g3 -ggdb3 -march=$(CPU) \
             -isystem $(COREDIR) \
             -isystem $(dir $<).. -isystem $(COREDIR)/modules \
@@ -129,6 +132,14 @@ ifdef BESS_LINK_DYNAMIC
   LIBS_DL_SHARED =
   ifeq ($(HAS_PKG_CONFIG), yes)
     PKG_LIBS := $(shell $(PKG_CONFIG) --libs $(PKG_CONFIG_DEPS))
+    # CNDP's packet drivers (net_af_xdp, ...) live in its private static libs and register from constructors: the
+    # dynamic pkg-config form leaves them out, and CNDP ports then fail with "Failed to locate net_af_xdp PMD"
+    # (2026-10-30). Linked whole-archive, ahead of -lcndp that they call into.
+    CNDP_PMD_LIBS := $(filter -lpmd_%,$(shell $(PKG_CONFIG) --static --libs libcndp))
+    ifneq ($(CNDP_PMD_LIBS),)
+      PKG_LIBS := $(shell $(PKG_CONFIG) --libs-only-L libcndp) -Wl,--whole-archive $(CNDP_PMD_LIBS) \
+                  -Wl,--no-whole-archive $(PKG_LIBS)
+    endif
   else
     PKG_LIBS := $(NO_PKG_CONFIG_LIBS)
   endif

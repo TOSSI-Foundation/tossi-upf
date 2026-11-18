@@ -8,7 +8,7 @@ import (
 	"reflect"
 	"testing"
 
-	pfcpsimLib "github.com/Shiva-Marshall/tossi-upf/internal/pfcpsim/session"
+	pfcpsimLib "github.com/TOSSI-Foundation/tossi-upf/internal/pfcpsim/session"
 	"github.com/wmnsk/go-pfcp/ie"
 )
 

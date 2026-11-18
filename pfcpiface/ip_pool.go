@@ -5,11 +5,12 @@ package pfcpiface
 
 import (
 	"fmt"
+	tossilog "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 	"net"
 	"strings"
 	"sync"
 
-	"github.com/Shiva-Marshall/tossi-upf/logger"
+	"github.com/TOSSI-Foundation/tossi-upf/logger"
 )
 
 type IPPool struct {
@@ -54,7 +55,7 @@ func (i *IPPool) LookupOrAllocIP(seid uint64) (net.IP, error) {
 	// Try to find an exiting session and return the allocated IP.
 	ip, found := i.inventory[seid]
 	if found {
-		logger.PfcpLog.Debugln("found existing session", seid, "IP", ip)
+		logger.PfcpLog.Debugw("Found existing session IP", "seid", tossilog.Lazy(seid), "ip", tossilog.Lazy(ip))
 		return ip, nil
 	}
 
@@ -66,7 +67,7 @@ func (i *IPPool) LookupOrAllocIP(seid uint64) (net.IP, error) {
 	ip = i.freePool[0]
 	i.freePool = i.freePool[1:] // Slice off the element once it is dequeued.
 	i.inventory[seid] = ip
-	logger.PfcpLog.Debugln("allocated new session", seid, "IP", ip)
+	logger.PfcpLog.Debugw("Allocated new session IP", "seid", tossilog.Lazy(seid), "ip", tossilog.Lazy(ip))
 
 	ipVal := make(net.IP, len(ip))
 	copy(ipVal, ip)
@@ -99,7 +100,7 @@ func (i *IPPool) Release(seid uint64) bool {
 
 	delete(i.inventory, seid)
 	i.freePool = append(i.freePool, ip) // Simply append to enqueue.
-	logger.PfcpLog.Debugln("released session", seid, "IP", ip)
+	logger.PfcpLog.Debugw("Released session IP", "seid", tossilog.Lazy(seid), "ip", tossilog.Lazy(ip))
 
 	return true
 }

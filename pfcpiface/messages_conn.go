@@ -6,8 +6,9 @@ package pfcpiface
 import (
 	"errors"
 	"fmt"
+	tossilog "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 
-	"github.com/Shiva-Marshall/tossi-upf/logger"
+	"github.com/TOSSI-Foundation/tossi-upf/logger"
 	"github.com/wmnsk/go-pfcp/ie"
 	"github.com/wmnsk/go-pfcp/message"
 )
@@ -34,7 +35,7 @@ func (pConn *PFCPConn) sendAssociationRequest() {
 	if reply != nil {
 		err := pConn.handleAssociationSetupResponse(reply)
 		if err != nil {
-			logger.PfcpLog.Errorln("handling of Assoc Setup Response Failed", pConn.RemoteAddr())
+			logger.PfcpLog.Errorw("PFCP association setup response not handled", "smf_addr", pConn.RemoteAddr())
 			pConn.Shutdown()
 
 			return
@@ -74,7 +75,7 @@ func (pConn *PFCPConn) handleHeartbeatRequest(msg message.Message) (message.Mess
 			// timer reset
 		default:
 			// channel full, log warning and ignore
-			logger.PfcpLog.Warnln("failed to reset heartbeat timer")
+			logger.PfcpLog.Warnw("PFCP heartbeat timer could not be reset")
 		}
 	}
 
@@ -103,7 +104,7 @@ func (pConn *PFCPConn) associationIEs() []*ie.IE {
 	flags := uint8(0x41)
 
 	if len(upf.dnn) != 0 {
-		logger.PfcpLog.Infoln("association Setup with DNN:", upf.dnn)
+		logger.PfcpLog.Infow("PFCP association setup with a DNN", "dnn", upf.dnn)
 		// add ASSONI flag to set network instance.
 		flags = uint8(0x61)
 	}
@@ -149,7 +150,7 @@ func (pConn *PFCPConn) handleAssociationSetupRequest(msg message.Message) (messa
 	if asreq.NodeID == nil {
 		// Reject requests that omit the mandatory Node ID to avoid nil deref on malformed PFCP messages.
 		asres.Cause = ie.NewCause(ie.CauseMandatoryIEMissing)
-		logger.PfcpLog.Warnln("association Setup Request without NodeID from", addr)
+		logger.PfcpLog.Warnw("PFCP association setup request has no node ID", "smf_addr", addr)
 		return asres, errProcess(errNodeIDMissing)
 	}
 
@@ -162,7 +163,7 @@ func (pConn *PFCPConn) handleAssociationSetupRequest(msg message.Message) (messa
 	if asreq.RecoveryTimeStamp == nil {
 		// Reject requests missing Recovery Time Stamp to avoid nil deref on malformed PFCP messages.
 		asres.Cause = ie.NewCause(ie.CauseMandatoryIEMissing)
-		logger.PfcpLog.Warnln("association Setup Request without Recovery Time Stamp from", addr)
+		logger.PfcpLog.Warnw("PFCP association setup request has no recovery timestamp", "smf_addr", addr)
 		return asres, errProcess(errRecoveryTimeStampMissing)
 	}
 
@@ -179,20 +180,17 @@ func (pConn *PFCPConn) handleAssociationSetupRequest(msg message.Message) (messa
 
 	if pConn.ts.remote.IsZero() {
 		pConn.ts.remote = ts
-		logger.PfcpLog.Infoln("association Setup Request from", addr,
-			"with recovery timestamp:", ts)
+		logger.PfcpLog.Infow("PFCP association setup request received", "smf_addr", addr, "recovery_time", ts)
 	} else if ts.After(pConn.ts.remote) {
 		old := pConn.ts.remote
 		pConn.ts.remote = ts
-		logger.PfcpLog.Warnln("association Setup Request from", addr,
-			"with newer recovery timestamp:", ts, "older:", old)
+		logger.PfcpLog.Warnw("PFCP association setup request with a newer recovery timestamp: the SMF restarted", "smf_addr", addr, "recovery_time", ts, "old_recovery_time", old)
 	}
 
 	pConn.nodeID.remote = nodeID
 	asres.Cause = ie.NewCause(ie.CauseRequestAccepted)
 
-	logger.PfcpLog.Infoln("association setup done between nodes",
-		"local:", pConn.nodeID.local, "remote:", pConn.nodeID.remote)
+	logger.PfcpLog.Infow("PFCP association set up", "local_node", pConn.nodeID.local, "remote_node", pConn.nodeID.remote)
 
 	return asres, nil
 }
@@ -211,8 +209,7 @@ func (pConn *PFCPConn) handleAssociationSetupResponse(msg message.Message) error
 	}
 
 	if cause != ie.CauseRequestAccepted {
-		logger.PfcpLog.Errorln(msgAssociationSetupResponseFrom, addr,
-			"with Cause:", cause)
+		logger.PfcpLog.Errorw("PFCP association setup refused by the SMF", "smf_addr", addr, "cause", cause)
 		return errReqRejected
 	}
 
@@ -238,18 +235,16 @@ func (pConn *PFCPConn) handleAssociationSetupResponse(msg message.Message) error
 
 	if pConn.ts.remote.IsZero() {
 		pConn.ts.remote = ts
-		logger.PfcpLog.Infoln(msgAssociationSetupResponseFrom, addr,
-			"with recovery timestamp:", ts)
+		logger.PfcpLog.Infow("PFCP association setup response received", "smf_addr", addr, "recovery_time", ts)
 	} else if ts.After(pConn.ts.remote) {
 		old := pConn.ts.remote
 		pConn.ts.remote = ts
-		logger.PfcpLog.Warnln(msgAssociationSetupResponseFrom, addr,
-			"with newer recovery timestamp:", ts, "older:", old)
+		logger.PfcpLog.Warnw("PFCP association setup response with a newer recovery timestamp: the SMF restarted",
+			"smf_addr", addr, "recovery_time", ts, "old_recovery_time", old)
 	}
 
 	pConn.nodeID.remote = nodeID
-	logger.PfcpLog.Infoln("association setup done between nodes",
-		"local:", pConn.nodeID.local, "remote:", pConn.nodeID.remote)
+	logger.PfcpLog.Infow("PFCP association set up", "local_node", pConn.nodeID.local, "remote_node", pConn.nodeID.remote)
 
 	return nil
 }
@@ -337,7 +332,7 @@ func (pConn *PFCPConn) handlePFDMgmtRequest(msg message.Message) (message.Messag
 		}
 
 		pConn.appPFDs[id] = applicationPFD
-		logger.PfcpLog.Debugf("flow descriptions for AppID %v: %v", id, applicationPFD.flowDescs)
+		logger.PfcpLog.Debugw("Flow descriptions", "app_id", tossilog.Lazy(id), "flow_descs", tossilog.Lazy(applicationPFD.flowDescs))
 	}
 
 	// Build response message

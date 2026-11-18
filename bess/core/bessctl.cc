@@ -32,6 +32,7 @@
 // POSSIBILITY OF SUCH DAMAGE.
 
 #include "bessctl.h"
+#include "tossi_log.h"
 
 #include <thread>
 
@@ -461,7 +462,7 @@ class BESSControlImpl final : public BESSControl::Service {
     Status status;
     WorkerPauser wp;
 
-    LOG(INFO) << "*** ResetAll requested ***";
+    LOG(INFO) << "Reset of everything requested";
 
     status = ResetModules(context, request, response);
     if (response->error().code() != 0) {
@@ -491,7 +492,7 @@ class BESSControlImpl final : public BESSControl::Service {
     std::lock_guard<std::recursive_mutex> lock(mutex_);
 
     pause_all_workers();
-    LOG(INFO) << "*** All workers have been paused ***";
+    LOG(INFO) << "All workers paused";
     return Status::OK;
   }
 
@@ -506,7 +507,7 @@ class BESSControlImpl final : public BESSControl::Service {
     LOG(WARNING) << "PauseWorker() is an experimental operation and should be"
                  << " used with care. Long-term support not guaranteed.";
     pause_worker(wid);
-    LOG(INFO) << "*** Worker " << wid << " has been paused ***";
+    LOG(INFO) << "Worker paused" << tossi::Fields("worker", wid);
     return Status::OK;
   }
 
@@ -520,7 +521,7 @@ class BESSControlImpl final : public BESSControl::Service {
 
     bess::run_global_resume_hooks();
 
-    LOG(INFO) << "*** Resuming ***";
+    LOG(INFO) << "Resuming all workers";
     resume_all_workers();
     return Status::OK;
   }
@@ -530,7 +531,7 @@ class BESSControlImpl final : public BESSControl::Service {
     std::lock_guard<std::recursive_mutex> lock(mutex_);
 
     int wid = req->wid();
-    LOG(INFO) << "*** Resuming worker " << wid << " ***";
+    LOG(INFO) << "Worker resuming" << tossi::Fields("worker", wid);
     resume_worker(wid);
     return Status::OK;
   }
@@ -541,7 +542,7 @@ class BESSControlImpl final : public BESSControl::Service {
 
     WorkerPauser wp;
     destroy_all_workers();
-    LOG(INFO) << "*** All workers have been destroyed ***";
+    LOG(INFO) << "All workers destroyed";
     return Status::OK;
   }
 
@@ -983,7 +984,7 @@ class BESSControlImpl final : public BESSControl::Service {
       it = it_next;
     }
 
-    LOG(INFO) << "*** All ports have been destroyed ***";
+    LOG(INFO) << "All ports destroyed";
     return Status::OK;
   }
 
@@ -1191,7 +1192,7 @@ class BESSControlImpl final : public BESSControl::Service {
 
     ModuleGraph::DestroyAllModules();
     bess::event_modules.clear();
-    LOG(INFO) << "*** All modules have been destroyed ***";
+    LOG(INFO) << "All modules destroyed";
     return Status::OK;
   }
 
@@ -1932,7 +1933,7 @@ void ApiServer::Listen(const std::string& addr) {
     builder_ = new grpc::ServerBuilder();
   }
 
-  LOG(INFO) << "Server listening on " << addr;
+  LOG(INFO) << "gRPC server listening" << tossi::Fields("addr", addr);
 
   builder_->AddListeningPort(addr, grpc::InsecureServerCredentials());
 }

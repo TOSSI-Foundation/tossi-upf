@@ -8211,7 +8211,7 @@ const file_module_msg_proto_rawDesc = "" +
 	"latencyMin\x12!\n" +
 	"\flatency_mean\x18\x04 \x01(\x04R\vlatencyMean\x12\x1f\n" +
 	"\vlatency_max\x18\x05 \x01(\x04R\n" +
-	"latencyMaxB7Z5github.com/Shiva-Marshall/tossi-upf/pfcpiface/bess_pbb\x06proto3"
+	"latencyMaxB9Z7github.com/TOSSI-Foundation/tossi-upf/pfcpiface/bess_pbb\x06proto3"
 
 var (
 	file_module_msg_proto_rawDescOnce sync.Once

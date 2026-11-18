@@ -6,8 +6,8 @@ package pfcpiface
 import (
 	"fmt"
 
-	"github.com/Shiva-Marshall/tossi-upf/logger"
-	"github.com/Shiva-Marshall/tossi-upf/pfcpiface/metrics"
+	"github.com/TOSSI-Foundation/tossi-upf/logger"
+	"github.com/TOSSI-Foundation/tossi-upf/pfcpiface/metrics"
 )
 
 type PacketForwardingRules struct {
@@ -110,6 +110,6 @@ func (pConn *PFCPConn) RemoveSession(session PFCPSession) {
 	pConn.SaveSessions(session.metrics)
 
 	if err := pConn.store.DeleteSession(session.localSEID); err != nil {
-		logger.PfcpLog.Errorf("failed to delete PFCP session from store: %v", err)
+		logger.PfcpLog.Errorw("PFCP session could not be deleted from the store", "error", err)
 	}
 }

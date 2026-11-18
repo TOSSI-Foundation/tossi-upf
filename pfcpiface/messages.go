@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	tossilog "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 	"os"
 	"path/filepath"
 	"sort"
@@ -17,8 +18,8 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/Shiva-Marshall/tossi-upf/logger"
-	"github.com/Shiva-Marshall/tossi-upf/pfcpiface/metrics"
+	"github.com/TOSSI-Foundation/tossi-upf/logger"
+	"github.com/TOSSI-Foundation/tossi-upf/pfcpiface/metrics"
 	"github.com/wmnsk/go-pfcp/message"
 )
 
@@ -83,19 +84,19 @@ func (pConn *PFCPConn) HandlePFCPMsg(buf []byte) {
 
 	msg, err := message.Parse(buf)
 	if err != nil {
-		logger.PfcpLog.Errorf("ignoring undecodable message from %s: len=%d, hex=%x, error=%v", addr, len(buf), buf, err)
+		logger.PfcpLog.Errorw("Undecodable PFCP message ignored", "smf_addr", addr, "bytes", len(buf), "message", fmt.Sprintf("%x", buf), "error", err)
 
 		if dumpDir := os.Getenv("PFCP_DUMP_DIR"); dumpDir != "" {
 			if err2 := dumpRawPFCP(dumpDir, addr, buf); err2 != nil {
-				logger.PfcpLog.Errorf("failed to dump raw PFCP from %s: %v", addr, err2)
+				logger.PfcpLog.Errorw("Raw PFCP message could not be dumped", "smf_addr", addr, "error", err2)
 			} else {
-				logger.PfcpLog.Debugf("dumped raw PFCP from %s to %s", addr, dumpDir)
+				logger.PfcpLog.Debugw("Dumped raw PFCP from", "addr", addr, "dump_dir", dumpDir)
 			}
 		}
 
 		if os.Getenv("PFCP_DUMP_TO_LOG") == "true" {
 			b64 := base64.StdEncoding.EncodeToString(buf)
-			logger.PfcpLog.Infof("PFCP_RAW_DUMP addr=%s len=%d b64=%s", addr, len(buf), b64)
+			logger.PfcpLog.Infow("Raw PFCP message", "smf_addr", addr, "bytes", len(buf), "b64", b64)
 		}
 
 		return
@@ -137,7 +138,7 @@ func (pConn *PFCPConn) HandlePFCPMsg(buf []byte) {
 		pConn.handleIncomingResponse(msg)
 
 	default:
-		logger.PfcpLog.Errorf("message type: %s is not currently supported", msgType)
+		logger.PfcpLog.Errorw("PFCP message type not supported yet", "type", msgType)
 		return
 	}
 
@@ -145,10 +146,10 @@ func (pConn *PFCPConn) HandlePFCPMsg(buf []byte) {
 	// Check for errors in handling the message
 	if err != nil {
 		m.Finish(nodeID, "Failure")
-		logger.PfcpLog.Errorf("error handling PFCP message type %s, from: %s, nodeID: %s, error: %v", msgType, addr, nodeID, err)
+		logger.PfcpLog.Errorw("PFCP message not handled", "type", msgType, "smf_addr", addr, "smf_node_id", nodeID, "error", err)
 	} else {
 		m.Finish(nodeID, "Success")
-		logger.PfcpLog.Debugf("successfully processed %s, from %s, nodeID: %s", msgType, addr, nodeID)
+		logger.PfcpLog.Debugw("Successfully processed,", "msg_type", msgType, "addr", addr, "node_id", nodeID)
 	}
 
 	pConn.SaveMessages(m)
@@ -170,20 +171,20 @@ func (pConn *PFCPConn) SendPFCPMsg(msg message.Message) {
 
 	if err := msg.MarshalTo(out); err != nil {
 		m.Finish(nodeID, "Failure")
-		logger.PfcpLog.Errorf("failed to marshal %s for %s, error: %v", msgType, addr, err)
+		logger.PfcpLog.Errorw("PFCP message could not be encoded", "type", msgType, "smf_addr", addr, "error", err)
 
 		return
 	}
 
 	if _, err := pConn.Write(out); err != nil {
 		m.Finish(nodeID, "Failure")
-		logger.PfcpLog.Errorf("failed to transmit %v to %s, error %v", msgType, addr, err)
+		logger.PfcpLog.Errorw("PFCP message not sent", "type", msgType, "smf_addr", addr, "error", err)
 
 		return
 	}
 
 	m.Finish(nodeID, "Success")
-	logger.PfcpLog.Debugf("sent %v to %s", msgType, addr)
+	logger.PfcpLog.Debugw("Sent", "msg_type", tossilog.Lazy(msgType), "addr", addr)
 }
 
 func (pConn *PFCPConn) sendPFCPRequestMessage(r *Request) (message.Message, bool) {
@@ -194,7 +195,7 @@ func (pConn *PFCPConn) sendPFCPRequestMessage(r *Request) (message.Message, bool
 
 	for {
 		if reply, rc := r.GetResponse(pConn.shutdown, pConn.upf.respTimeout); rc {
-			logger.PfcpLog.Debugln("request timeout, retries left:", retriesLeft)
+			logger.PfcpLog.Debugw("Request timeout, retries left", "retries_left", tossilog.Lazy(retriesLeft))
 
 			if retriesLeft > 0 {
 				pConn.SendPFCPMsg(r.msg)
@@ -320,7 +321,7 @@ func pruneDumpDir(dir string) {
 
 	entries, err := os.ReadDir(dir)
 	if err != nil {
-		logger.PfcpLog.Errorf("pruneDumpDir: unable to read dir %s: %v", dir, err)
+		logger.PfcpLog.Errorw("Dump folder could not be read", "dir", dir, "error", err)
 		return
 	}
 
@@ -357,10 +358,10 @@ func pruneDumpDir(dir string) {
 		oldest := files[0]
 		p := filepath.Join(dir, oldest.name)
 		if err := os.Remove(p); err != nil {
-			logger.PfcpLog.Errorf("pruneDumpDir: failed to remove %s: %v", p, err)
+			logger.PfcpLog.Errorw("Old dump could not be removed", "file", p, "error", err)
 			break
 		}
-		logger.PfcpLog.Infof("pruneDumpDir: removed dump %s to enforce limits", p)
+		logger.PfcpLog.Infow("Old dump removed to stay within the limits", "file", p)
 		total -= oldest.size
 		files = files[1:]
 	}

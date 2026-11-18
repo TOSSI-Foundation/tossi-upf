@@ -5,10 +5,11 @@ package pfcpiface
 
 import (
 	"errors"
+	tossilog "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 	"net"
 	"strings"
 
-	"github.com/Shiva-Marshall/tossi-upf/logger"
+	"github.com/TOSSI-Foundation/tossi-upf/logger"
 	"github.com/wmnsk/go-pfcp/ie"
 	"github.com/wmnsk/go-pfcp/message"
 )
@@ -46,7 +47,7 @@ func (pConn *PFCPConn) handleSessionEstablishmentRequest(msg message.Message) (m
 	}
 
 	if sereq.NodeID == nil {
-		logger.PfcpLog.Warnln("Session Establishment Request missing mandatory NodeID IE")
+		logger.PfcpLog.Warnw("PFCP session establishment request has no node ID")
 		pfdres := message.NewSessionEstablishmentResponse(0,
 			0,
 			0,
@@ -65,7 +66,7 @@ func (pConn *PFCPConn) handleSessionEstablishmentRequest(msg message.Message) (m
 
 	/* Read fseid from the IE */
 	if sereq.CPFSEID == nil {
-		logger.PfcpLog.Warnln("Session Establishment Request without CPF-SEID from nodeID:", nodeID)
+		logger.PfcpLog.Warnw("PFCP session establishment request has no CP F-SEID", "smf_node_id", nodeID)
 		pfdres := message.NewSessionEstablishmentResponse(0,
 			0,
 			0,
@@ -100,8 +101,7 @@ func (pConn *PFCPConn) handleSessionEstablishmentRequest(msg message.Message) (m
 	}
 
 	if strings.Compare(nodeID, pConn.nodeID.remote) != 0 {
-		logger.PfcpLog.Warnln("association not found for Establishment request",
-			"with nodeID:", nodeID, ", association NodeID:", pConn.nodeID.remote)
+		logger.PfcpLog.Warnw("No PFCP association for this session establishment", "smf_node_id", nodeID, "association_node_id", pConn.nodeID.remote)
 		return errProcessReply(ErrAssocNotFound, ie.CauseNoEstablishedPFCPAssociation)
 	}
 
@@ -220,8 +220,8 @@ func (pConn *PFCPConn) handleSessionEstablishmentRequest(msg message.Message) (m
 			// exposed to it -- nothing was programmed for them to strand.
 			// Fixing either module to report a refused delete has to come with a way to
 			// hold the allocation back here.
-			logger.PfcpLog.Warnln("the rollback of a rejected session reported a failure; " +
-				"no rule the datapath holds is known to be stranded")
+			logger.PfcpLog.Warnw("Rollback of a rejected session reported a failure: no rule the datapath holds is " +
+				"known to be stranded")
 		}
 
 		return errProcessReply(ErrWriteToDatapath,
@@ -232,7 +232,7 @@ func (pConn *PFCPConn) handleSessionEstablishmentRequest(msg message.Message) (m
 
 	err = pConn.store.PutSession(session)
 	if err != nil {
-		logger.PfcpLog.Errorf("failed to put PFCP session to store: %v", err)
+		logger.PfcpLog.Errorw("PFCP session could not be stored", "error", err)
 	}
 
 	var localFSEID *ie.IE
@@ -279,7 +279,7 @@ func (pConn *PFCPConn) handleSessionModificationRequest(msg message.Message) (me
 			rollBack()
 		}
 
-		logger.PfcpLog.Errorln(err)
+		logger.PfcpLog.Errorw("PFCP session modification refused", "error", err)
 
 		smres := message.NewSessionModificationResponse(0, /* MO?? <-- what's this */
 			0,                                    /* FO <-- what's this? */
@@ -315,7 +315,7 @@ func (pConn *PFCPConn) handleSessionModificationRequest(msg message.Message) (me
 			session.remoteSEID = fseid.SEID
 			fseidIP = ip2int(fseid.IPv4Address)
 
-			logger.PfcpLog.Debugln("updated FSEID from session modification request")
+			logger.PfcpLog.Debugw("Updated FSEID from session modification request")
 		}
 	}
 
@@ -337,7 +337,7 @@ func (pConn *PFCPConn) handleSessionModificationRequest(msg message.Message) (me
 		session.CreatePDR(p)
 		addPDRs = append(addPDRs, p)
 	}
-	logger.PfcpLog.Debugln("PDRs added:", addPDRs)
+	logger.PfcpLog.Debugw("PDRs added", "add_pdrs", tossilog.Lazy(addPDRs))
 
 	for _, cFAR := range smreq.CreateFAR {
 		var f far
@@ -381,7 +381,7 @@ func (pConn *PFCPConn) handleSessionModificationRequest(msg message.Message) (me
 
 		err = session.UpdatePDR(p)
 		if err != nil {
-			logger.PfcpLog.Errorln("session PDR update failed", err)
+			logger.PfcpLog.Errorw("Session PDR update failed", "error", err)
 			continue
 		}
 
@@ -402,7 +402,7 @@ func (pConn *PFCPConn) handleSessionModificationRequest(msg message.Message) (me
 
 		err = session.UpdateFAR(&f, &endMarkerList)
 		if err != nil {
-			logger.PfcpLog.Errorln("session PDR update failed", err)
+			logger.PfcpLog.Errorw("Session PDR update failed", "error", err)
 			continue
 		}
 
@@ -423,7 +423,7 @@ func (pConn *PFCPConn) handleSessionModificationRequest(msg message.Message) (me
 
 		err = session.UpdateQER(q)
 		if err != nil {
-			logger.PfcpLog.Errorln("session QER update failed", err)
+			logger.PfcpLog.Errorw("Session QER update failed", "error", err)
 			continue
 		}
 
@@ -514,14 +514,13 @@ func (pConn *PFCPConn) handleSessionModificationRequest(msg message.Message) (me
 		// the establishment rollback records. A module that learns to refuse a delete of
 		// a rule it holds changes that, and this line with it.
 		if upf.SendMsgToUPF(upfMsgTypeDel, remove, PacketForwardingRules{}) == ie.CauseRequestRejected {
-			logger.PfcpLog.Warnln("could not translate a rule a refused modification created "+
-				"in order to remove it; it was not programmed either, F-SEID:", localSEID)
+			logger.PfcpLog.Warnw("A rule of a refused modification could not be translated to remove it: it was not "+
+				"programmed either", "fseid", localSEID)
 		}
 
 		if upf.SendMsgToUPF(upfMsgTypeMod, before, before) == ie.CauseRequestRejected {
-			logger.PfcpLog.Warnln("datapath refused to restore the rules of a refused "+
-				"modification; it may be missing rules this session describes, or holding "+
-				"the refused modification's version of them, F-SEID:", localSEID)
+			logger.PfcpLog.Warnw("Datapath refused to restore the rules of a refused modification: it may miss rules "+
+				"this session describes, or hold the refused modification's version of them", "fseid", localSEID)
 		}
 	}
 
@@ -533,7 +532,7 @@ func (pConn *PFCPConn) handleSessionModificationRequest(msg message.Message) (me
 	if upf.enableEndMarker {
 		err := upf.SendEndMarkers(&endMarkerList)
 		if err != nil {
-			logger.PfcpLog.Errorln("sending End Markers Failed:", err)
+			logger.PfcpLog.Errorw("End markers could not be sent", "error", err)
 		}
 	}
 
@@ -596,7 +595,7 @@ func (pConn *PFCPConn) handleSessionModificationRequest(msg message.Message) (me
 
 	err := pConn.store.PutSession(session)
 	if err != nil {
-		logger.PfcpLog.Errorf("failed to put PFCP session to store: %v", err)
+		logger.PfcpLog.Errorw("PFCP session could not be stored", "error", err)
 	}
 
 	// Build response message
@@ -728,7 +727,7 @@ func (pConn *PFCPConn) handleDigestReport(fseid uint64) bool {
 				// This association holds the session, so the notification is answered
 				// here whatever the outcome: offering it on would only find peers that
 				// do not know the F-SEID at all.
-				logger.PfcpLog.Errorln("packet received for forwarding far. discard")
+				logger.PfcpLog.Errorw("Packet for a forwarding FAR: discarded")
 
 				return true
 			}
@@ -736,7 +735,7 @@ func (pConn *PFCPConn) handleDigestReport(fseid uint64) bool {
 	}
 
 	if pdrID == 0 {
-		logger.PfcpLog.Errorln("no Pdr found for downlink")
+		logger.PfcpLog.Errorw("No PDR for the downlink packet")
 
 		return true
 	}
@@ -768,13 +767,13 @@ func reportDropBufferedRequest(srres *message.SessionReportResponse) {
 
 	flags, err := srres.PFCPSRRspFlags.PFCPSRRspFlags()
 	if err != nil {
-		logger.PfcpLog.Warnln("could not read PFCPSRRsp-Flags:", err)
+		logger.PfcpLog.Warnw("PFCPSRRsp-Flags could not be read", "error", err)
 		return
 	}
 
 	if flags&pfcpSRRspFlagDROBU != 0 {
-		logger.PfcpLog.Warnln("DROBU requested for seq, but this datapath notifies rather than buffers, "+
-			"so there is nothing to discard:", srres.SequenceNumber)
+		logger.PfcpLog.Warnw("DROBU requested, but this datapath notifies rather than buffers: nothing to discard",
+			"seq", srres.SequenceNumber)
 	}
 }
 
@@ -789,7 +788,7 @@ func (pConn *PFCPConn) handleSessionReportResponse(msg message.Message) error {
 	if srres.Cause == nil {
 		// Reject responses that omit the mandatory Cause to avoid nil deref on malformed PFCP messages.
 		addr := pConn.RemoteAddr().String()
-		logger.PfcpLog.Warnln("session Report Response without Cause from", addr)
+		logger.PfcpLog.Warnw("PFCP session report response has no cause", "smf_addr", addr)
 		return errUnmarshal(ErrCauseMissing)
 	}
 
@@ -804,7 +803,7 @@ func (pConn *PFCPConn) handleSessionReportResponse(msg message.Message) error {
 		return nil
 	}
 
-	logger.PfcpLog.Warnln("session req not accepted seq:", srres.SequenceNumber)
+	logger.PfcpLog.Warnw("PFCP session report not accepted by the SMF", "seq", srres.SequenceNumber)
 
 	seid := srres.SEID()
 
@@ -814,7 +813,7 @@ func (pConn *PFCPConn) handleSessionReportResponse(msg message.Message) error {
 			return errProcess(ErrNotFoundWithParam("PFCP session context", "SEID", seid))
 		}
 
-		logger.PfcpLog.Warnln("context not found, deleting session locally")
+		logger.PfcpLog.Warnw("SMF has no context for the session: deleting it here")
 
 		// The address goes back to the pool before the session is forgotten, because
 		// nothing can return it afterwards. This site already forgets the session before

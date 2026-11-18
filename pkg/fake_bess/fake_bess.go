@@ -7,7 +7,7 @@ import (
 	"context"
 	"net"
 
-	"github.com/Shiva-Marshall/tossi-upf/pfcpiface/bess_pb"
+	"github.com/TOSSI-Foundation/tossi-upf/pfcpiface/bess_pb"
 	"google.golang.org/grpc"
 )
 

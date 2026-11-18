@@ -6,7 +6,7 @@ package pfcpiface
 import (
 	"net/http"
 
-	"github.com/Shiva-Marshall/tossi-upf/logger"
+	"github.com/TOSSI-Foundation/tossi-upf/logger"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
@@ -177,7 +177,7 @@ func (col PfcpNodeCollector) Collect(ch chan<- prometheus.Metric) {
 	if col.node.upf.enableFlowMeasure {
 		err := col.node.upf.SessionStats(&col, ch)
 		if err != nil {
-			logger.PfcpLog.Errorf("failed to collect session stats: %v", err)
+			logger.PfcpLog.Errorw("Session statistics could not be collected", "error", err)
 			return
 		}
 	}
@@ -201,10 +201,10 @@ func setupProm(mux *http.ServeMux, upf *upf, node *PFCPNode) (*upfCollector, *Pf
 
 func clearProm(uc *upfCollector, nc *PfcpNodeCollector) {
 	if ok := prometheus.Unregister(uc); !ok {
-		logger.PfcpLog.Warnln("failed to unregister upfCollector")
+		logger.PfcpLog.Warnw("UPF metrics collector could not be unregistered")
 	}
 
 	if ok := prometheus.Unregister(nc); !ok {
-		logger.PfcpLog.Warnln("failed to unregister PfcpNodeCollector")
+		logger.PfcpLog.Warnw("PFCP node metrics collector could not be unregistered")
 	}
 }
