@@ -53,4 +53,4 @@ require (
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20260921155816-b14227669459 // indirect
 )
 
-replace github.com/TOSSI-Foundation/Tossi-libs => ../../Tossi-libs
+replace github.com/TOSSI-Foundation/Tossi-libs => ../tossi-libs
