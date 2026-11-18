@@ -8,7 +8,7 @@ import (
 	"errors"
 	"testing"
 
-	pb "github.com/Shiva-Marshall/tossi-upf/pfcpiface/bess_pb"
+	pb "github.com/TOSSI-Foundation/tossi-upf/pfcpiface/bess_pb"
 	"google.golang.org/grpc"
 )
 

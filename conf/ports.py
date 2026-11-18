@@ -63,6 +63,8 @@ class Port:
         self.nat = None
         self.ext_addrs = ext_addrs
         self.mode = None
+        self.cndp_jsonc_file = ""
+        self.cndp_lport_start_index = 0
         self.hwcksum = hwcksum
 
     def bpf_gate(self):
@@ -87,21 +89,35 @@ class Port:
         if iface == "core":
             self.flow_profiles = [6, 9]
 
-    def init_datapath(self, **kwargs):
-        # Initialize PMDPort and RX/TX modules
+    def configure_cndp(self, jsonc_file, iface, num_workers):
+        # the CNDP jsonc lists the access lports first, then the core lports (one per worker)
+        if iface not in ("access", "core"):
+            raise ValueError(f"Unknown interface {iface}")
+        self.cndp_jsonc_file = jsonc_file
+        self.cndp_lport_start_index = 0 if iface == "access" else num_workers
+
+    def init_datapath(self, cndp=False, **kwargs):
+        # Initialize PMDPort (or one CndpPort per worker) and RX/TX modules
         name = self.name
-        fast = PMDPort(name=f"{name}Fast", **kwargs)
+        fast = None if cndp else PMDPort(name=f"{name}Fast", **kwargs)
 
         self.fpi = Merge(name=f"{name}PortMerge")
         self.fpo = WorkerSplit(name=f"{name}QSplit")
 
         for qid in range(self.num_q):
-            fpi = QueueInc(name=f"{name}Q{qid}FastPI", port=fast.name, qid=qid)
+            qid_val = qid
+            if cndp:
+                # one CNDP lport per worker, each with a single queue; the first keeps the {name}Fast name the
+                # agents read (bessctl show port accessFast)
+                fast = CndpPort(name=f"{name}Fast" if qid == 0 else f"{name}Fast{qid}",
+                                jsonc_file=self.cndp_jsonc_file, lport_index=self.cndp_lport_start_index + qid)
+                qid_val = 0
+            fpi = QueueInc(name=f"{name}Q{qid}FastPI", port=fast.name, qid=qid_val)
             fpi.connect(next_mod=self.fpi)
             # Attach datapath to worker's root TC
             fpi.attach_task(wid=qid)
 
-            fpo = QueueOut(name=f"{name}Q{qid}FastPO", port=fast.name, qid=qid)
+            fpo = QueueOut(name=f"{name}Q{qid}FastPO", port=fast.name, qid=qid_val)
             self.fpo.connect(next_mod=fpo, ogate=qid)
 
         # Initialize BPF to classify incoming traffic to go to kernel and/or pipeline
@@ -126,7 +142,7 @@ class Port:
         if conf_mode is None:
             conf_mode = self.detect_mode()
 
-        if conf_mode not in ["af_xdp", "linux", "dpdk", "af_packet", "sim"]:
+        if conf_mode not in ["af_xdp", "linux", "dpdk", "af_packet", "sim", "cndp"]:
             raise ValueError(f"Invalid mode: {conf_mode} selected.")
 
         if conf_mode in ["af_xdp", "linux"]:
@@ -148,6 +164,13 @@ class Port:
                 else:
                     print(f"Failed to create AF_XDP socket for {name}. Exiting...")
                     sys.exit()
+
+        if conf_mode == "cndp":
+            try:
+                self.init_datapath(cndp=True)
+            except Exception as e:  # noqa: BLE001
+                print(f"Failed to create CNDP/AF_XDP socket for {name}: {e}. Exiting...")
+                sys.exit()
 
         if conf_mode == "af_packet":
             try:
@@ -372,3 +395,51 @@ class Port:
 
         if self.mode == "sim":
             self.rtr = merge
+
+
+def _hugepage_mtype():
+    """The UMEM page type from the hugepages of this machine: 2MB or 1GB pages, else ordinary 4KB pages."""
+    try:
+        info = {l.split(":")[0]: l.split()[1] for l in open("/proc/meminfo") if l.startswith("Huge")}
+        if int(info.get("HugePages_Free", 0)) > 0:
+            return {"2048": "2MB", "1048576": "1GB"}.get(info.get("Hugepagesize", ""), "4KB")
+    except (OSError, ValueError, IndexError):
+        pass
+    return "4KB"
+
+
+def cndp_jsonc(parser, workers, path="/tmp/cndp-upf.jsonc"):
+    """The CNDP jsonc for this UPF: the operator's own file when upf.jsonc names one (interfaces.access.cndp_jsonc_file),
+    else one written from the UPF's settings — an lport per worker on each side ("<ifname>:<queue>", the access side
+    first), one 2MB-hugepage UMEM region per lport, the worker cores as the lcore groups."""
+    import json
+    own = (parser.interfaces.get("access") or {}).get("cndp_jsonc_file")
+    if own:
+        return own
+    n = max(1, len(workers))
+    lports = {}
+    for side, ifname in (("access", parser.access_ifname), ("core", parser.core_ifname)):
+        for q in range(n):
+            lports[f"{ifname}:{q}"] = {"pmd": "net_af_xdp", "qid": q, "umem": "umem0", "region": len(lports),
+                                       "busy_poll": True, "busy_budget": 32, "busy_timeout": 20,
+                                       "description": f"{side} port, worker {q}"}
+    cores = [int(c) for c in workers] or [0]
+    mtype = _hugepage_mtype()
+    conf = {"application": {"name": "cndp-upf", "description": "TossiCore BESS UPF, CNDP mode"},
+            "defaults": {"bufcnt": 16 * len(lports), "bufsz": 2, "rxdesc": 2, "txdesc": 2, "cache": 256,
+                         "mtype": mtype},
+            "umems": {"umem0": {"bufcnt": 16 * len(lports), "bufsz": 2, "mtype": mtype,
+                                "regions": [16] * len(lports), "rxdesc": 0, "txdesc": 0,
+                                "description": "UMEM for every lport"}},
+            "lports": lports,
+            "lcore-groups": {"initial": [cores[0]], "group0": cores, "default": [f"{min(cores)}-{max(cores)}"]},
+            # pktdev copies each frame into a BESS packet; xskdev hands CNDP buffers to BESS as packets, which needs the
+            # CNDP buffer layout to match the driver (live 2026-10-30, CNDP 25.08: 97 % of frames reached the parser
+            # malformed and went to badPkts). xskdev stays available: upf.jsonc "cndp_pkt_api".
+            "options": {"pkt_api": str((getattr(parser, "conf", None) or {}).get("cndp_pkt_api") or "pktdev"),
+                        "no-metrics": False, "no-restapi": False, "cli": False,
+                        "mode": "drop"},
+            "threads": {"main": {"group": "initial", "description": "main thread"}}}
+    with open(path, "w") as fh:
+        json.dump(conf, fh, indent=1)
+    return path

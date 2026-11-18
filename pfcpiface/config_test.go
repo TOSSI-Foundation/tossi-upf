@@ -83,6 +83,42 @@ func TestLoadConfigFile(t *testing.T) {
 		}
 	})
 
+	t.Run("comments are removed, a URL in a string is kept", func(t *testing.T) {
+		s := `{
+			// line comment
+			"mode": "dpdk", /* block comment */
+			"nrf": {
+				"enable": true, // the NRF
+				"uri": "https://nrf:29510",
+				"plmns": [{"mcc": "001", "mnc": "01"}],
+				"slices": [{"sst": 1, "sd": "010203", "dnns": ["a//b", "c/*d*/"]}]
+			}
+		}`
+		confPath := t.TempDir() + "/conf.jsonc"
+		mustWriteStringToDisk(s, confPath)
+
+		conf, err := LoadConfigFile(confPath)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if conf.NRF.URI != "https://nrf:29510" || conf.NRF.Slices[0].Dnns[0] != "a//b" || conf.NRF.Slices[0].Dnns[1] != "c/*d*/" {
+			t.Fatalf("strings changed: uri %q, dnns %q", conf.NRF.URI, conf.NRF.Slices[0].Dnns)
+		}
+	})
+
+	t.Run("an enabled nrf section is validated", func(t *testing.T) {
+		s := `{
+			"mode": "dpdk",
+			"nrf": {"enable": true, "uri": "https://nrf:29510"}
+		}`
+		confPath := t.TempDir() + "/conf.jsonc"
+		mustWriteStringToDisk(s, confPath)
+
+		if _, err := LoadConfigFile(confPath); err == nil {
+			t.Fatal("accepted an nrf section without plmns and slices")
+		}
+	})
+
 	t.Run("all sample configs must be valid", func(t *testing.T) {
 		paths := []string{
 			"../conf/upf.jsonc",

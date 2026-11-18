@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Shiva-Marshall/tossi-upf/logger"
+	"github.com/TOSSI-Foundation/tossi-upf/logger"
 )
 
 // QosConfigVal : Qos configured value.
@@ -107,7 +107,7 @@ func fqdnHostname() (string, error) {
 	// try to get FQDN via reverse DNS lookup
 	addrs, err := net.DefaultResolver.LookupIPAddr(context.Background(), hostname)
 	if err != nil {
-		logger.PfcpLog.Warnf("failed to get fqdn for %s: %+v", hostname, err)
+		logger.PfcpLog.Warnw("FQDN not found for the host", "host", hostname, "error", err)
 		return hostname, nil // fallback to short hostname
 	}
 
@@ -138,7 +138,7 @@ func NewUPF(conf *Conf, fp datapath) *upf {
 	if conf.CPIface.UseFQDN && nodeID == "" {
 		nodeID, err = fqdnHostname()
 		if err != nil {
-			logger.PfcpLog.Fatalln("unable to get hostname", err)
+			logger.PfcpLog.Fatalw("Host name could not be read", "error", err)
 		}
 	}
 
@@ -146,7 +146,7 @@ func NewUPF(conf *Conf, fp datapath) *upf {
 	if nodeID != "" {
 		hosts, err = net.DefaultResolver.LookupHost(context.Background(), nodeID)
 		if err != nil {
-			logger.PfcpLog.Fatalln("unable to resolve hostname", nodeID, err)
+			logger.PfcpLog.Fatalw("Host name could not be resolved", "node_id", nodeID, "error", err)
 		}
 
 		nodeID = hosts[0]
@@ -190,19 +190,19 @@ func setupPeersAndInterfaces(u *upf, conf *Conf) bool {
 		nc := copy(u.peers, conf.CPIface.Peers)
 
 		if nc == 0 {
-			logger.PfcpLog.Warnln("failed to parse cpiface peers, PFCP Agent will not initiate connection to N4 peers.")
+			logger.PfcpLog.Warnw("cpiface peers not valid: no PFCP connection is started towards N4 peers")
 		}
 	}
 
 	u.accessIP, err = GetUnicastAddressFromInterface(conf.AccessIface.IfName)
 	if err != nil {
-		logger.PfcpLog.Errorf("failed to get unicast address for access interface %q: %v", conf.AccessIface.IfName, err)
+		logger.PfcpLog.Errorw("Access interface has no unicast address", "interface", conf.AccessIface.IfName, "error", err)
 		return false
 	}
 
 	u.coreIP, err = GetUnicastAddressFromInterface(conf.CoreIface.IfName)
 	if err != nil {
-		logger.PfcpLog.Errorf("failed to get unicast address for core interface %q: %v", conf.CoreIface.IfName, err)
+		logger.PfcpLog.Errorw("Core interface has no unicast address", "interface", conf.CoreIface.IfName, "error", err)
 		return false
 	}
 	return true
@@ -212,14 +212,14 @@ func initTimersAndIPPool(u *upf, conf *Conf) {
 	var err error
 	u.respTimeout, err = time.ParseDuration(conf.RespTimeout)
 	if err != nil {
-		logger.PfcpLog.Fatalf("unable to parse resp_timeout %q: %v", conf.RespTimeout, err)
+		logger.PfcpLog.Fatalw("resp_timeout not valid", "value", conf.RespTimeout, "error", err)
 	}
 
 	if u.enableHBTimer {
 		if conf.HeartBeatInterval != "" {
 			u.hbInterval, err = time.ParseDuration(conf.HeartBeatInterval)
 			if err != nil {
-				logger.PfcpLog.Fatalf("unable to parse heart_beat_interval %q: %v", conf.HeartBeatInterval, err)
+				logger.PfcpLog.Fatalw("heart_beat_interval not valid", "value", conf.HeartBeatInterval, "error", err)
 			}
 		}
 	}
@@ -227,7 +227,7 @@ func initTimersAndIPPool(u *upf, conf *Conf) {
 	if u.enableUeIPAlloc {
 		u.ippool, err = NewIPPool(u.ippoolCidr)
 		if err != nil {
-			logger.PfcpLog.Fatalf("ip pool init failed for CIDR %q: %v", u.ippoolCidr, err)
+			logger.PfcpLog.Fatalw("UE address pool could not be set up", "cidr", u.ippoolCidr, "error", err)
 		}
 	}
 }

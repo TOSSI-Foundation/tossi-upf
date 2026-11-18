@@ -180,7 +180,7 @@ check: fmt lint check-reuse ## Run all code quality checks
 clean: ## Clean build artifacts
 	@echo "Cleaning build artifacts..."
 	@rm -rf $(COVERAGE_DIR) $(BUILD_OUTPUT_DIR)
-	@docker system prune -f --filter label=org.opencontainers.image.source="https://github.com/Shiva-Marshall/tossi-$(PROJECT_NAME)" 2>/dev/null || true
+	@docker system prune -f --filter label=org.opencontainers.image.source="https://github.com/TOSSI-Foundation/tossi-$(PROJECT_NAME)" 2>/dev/null || true
 
 print-docker-targets: ## Print Docker build targets
 	@echo $(DOCKER_TARGETS)

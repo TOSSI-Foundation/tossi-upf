@@ -6,7 +6,7 @@ package pfcpiface_test
 import (
 	"testing"
 
-	"github.com/Shiva-Marshall/tossi-upf/pfcpiface"
+	"github.com/TOSSI-Foundation/tossi-upf/pfcpiface"
 )
 
 func TestFTEIDAllocate(t *testing.T) {

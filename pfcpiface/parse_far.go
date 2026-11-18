@@ -6,7 +6,7 @@ package pfcpiface
 import (
 	"fmt"
 
-	"github.com/Shiva-Marshall/tossi-upf/logger"
+	"github.com/TOSSI-Foundation/tossi-upf/logger"
 	"github.com/wmnsk/go-pfcp/ie"
 )
 
@@ -85,7 +85,7 @@ func (f *far) parseFAR(farIE *ie.IE, fseid uint64, upf *upf, op operation) error
 
 			ohcFields, err = fwdIE.OuterHeaderCreation()
 			if err != nil {
-				logger.PfcpLog.Errorln("unable to parse OuterHeaderCreationFields")
+				logger.PfcpLog.Errorw("Outer header creation could not be read")
 				continue
 			}
 
@@ -98,7 +98,7 @@ func (f *far) parseFAR(farIE *ie.IE, fseid uint64, upf *upf, op operation) error
 
 			f.dstIntf, err = fwdIE.DestinationInterface()
 			if err != nil {
-				logger.PfcpLog.Errorln("unable to parse DestinationInterface field")
+				logger.PfcpLog.Errorw("Destination interface could not be read")
 				continue
 			}
 
@@ -113,7 +113,7 @@ func (f *far) parseFAR(farIE *ie.IE, fseid uint64, upf *upf, op operation) error
 
 			smReqFlags, err := fwdIE.PFCPSMReqFlags()
 			if err != nil {
-				logger.PfcpLog.Errorln("unable to parse PFCPSMReqFlags")
+				logger.PfcpLog.Errorw("PFCPSMReq-Flags could not be read")
 				continue
 			}
 

@@ -249,7 +249,7 @@ const file_util_msg_proto_rawDesc = "" +
 	"\tvalue_bin\x18\x01 \x01(\fH\x00R\bvalueBin\x12\x1d\n" +
 	"\tvalue_int\x18\x02 \x01(\x04H\x00R\bvalueIntB\n" +
 	"\n" +
-	"\bencodingB7Z5github.com/Shiva-Marshall/tossi-upf/pfcpiface/bess_pbb\x06proto3"
+	"\bencodingB9Z7github.com/TOSSI-Foundation/tossi-upf/pfcpiface/bess_pbb\x06proto3"
 
 var (
 	file_util_msg_proto_rawDescOnce sync.Once

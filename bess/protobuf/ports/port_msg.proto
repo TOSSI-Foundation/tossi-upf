@@ -34,7 +34,7 @@ syntax = "proto3";
 
 package bess.pb;
 
-option go_package = "github.com/Shiva-Marshall/tossi-upf/pfcpiface/bess_pb";
+option go_package = "github.com/TOSSI-Foundation/tossi-upf/pfcpiface/bess_pb";
 
 message PCAPPortArg {
   string dev = 1;
@@ -91,4 +91,12 @@ message VPortArg {
   uint64 tx_outer_tci = 7;
   bool loopback = 8;
   repeated string ip_addrs = 9;
+}
+
+message CndpPortArg {
+  /// CNDP JSONC configuration absolute file path.
+  string jsonc_file = 1;
+
+  /// lport index.
+  uint32 lport_index = 2;
 }

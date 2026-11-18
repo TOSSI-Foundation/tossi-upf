@@ -31,6 +31,7 @@
 // POSSIBILITY OF SUCH DAMAGE.
 
 #include "worker.h"
+#include "tossi_log.h"
 
 #include <sched.h>
 #include <sys/eventfd.h>
@@ -319,15 +320,14 @@ void *Worker::Run(void *_arg) {
   workers[wid_] = this;  // FIXME: consider making workers a static member
                          // instead of a global
 
-  LOG(INFO) << "Worker " << wid_ << "(" << this << ") "
-            << "is running on core " << core_ << " (socket " << socket_ << ")";
+  LOG(INFO) << "Worker running"
+            << tossi::Fields("worker", wid_, "core", core_, "socket", socket_);
 
   CPU_ZERO(&set);
   scheduler_->ScheduleLoop();
 
-  LOG(INFO) << "Worker " << wid_ << "(" << this << ") "
-            << "is quitting... (core " << core_ << ", socket " << socket_
-            << ")";
+  LOG(INFO) << "Worker stopping"
+            << tossi::Fields("worker", wid_, "core", core_, "socket", socket_);
 
   delete scheduler_;
   delete rand_;

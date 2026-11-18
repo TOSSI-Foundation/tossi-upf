@@ -6,7 +6,7 @@ package pfcpiface
 import (
 	"time"
 
-	"github.com/Shiva-Marshall/tossi-upf/logger"
+	"github.com/TOSSI-Foundation/tossi-upf/logger"
 	"github.com/wmnsk/go-pfcp/ie"
 )
 
@@ -71,7 +71,7 @@ func (s simMode) enable() bool {
 }
 
 func (u *upf) sim(mode simMode, s *SimModeInfo) {
-	logger.PfcpLog.Infoln(simulate.String(), "sessions:", s.MaxSessions)
+	logger.PfcpLog.Infow("Simulation starting", "mode", simulate.String(), "sessions", s.MaxSessions)
 
 	start := time.Now()
 	ueip := s.StartUEIP
@@ -270,9 +270,9 @@ func (u *upf) sim(mode simMode, s *SimModeInfo) {
 		} else if mode.delete() {
 			u.SendMsgToUPF(upfMsgTypeDel, allRules, PacketForwardingRules{})
 		} else {
-			logger.PfcpLog.Fatalln("unsupported method", mode)
+			logger.PfcpLog.Fatalw("Simulation method not supported", "mode", mode)
 		}
 	}
 
-	logger.PfcpLog.Infoln("sessions/s:", float64(s.MaxSessions)/time.Since(start).Seconds())
+	logger.PfcpLog.Infow("Simulation rate", "sessions_per_s", float64(s.MaxSessions)/time.Since(start).Seconds())
 }

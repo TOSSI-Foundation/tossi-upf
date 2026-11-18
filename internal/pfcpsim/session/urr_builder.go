@@ -6,7 +6,7 @@ package session
 import (
 	"time"
 
-	"github.com/Shiva-Marshall/tossi-upf/internal/pfcpsim/logger"
+	"github.com/TOSSI-Foundation/tossi-upf/internal/pfcpsim/logger"
 	"github.com/wmnsk/go-pfcp/ie"
 )
 
