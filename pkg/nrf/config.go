@@ -39,7 +39,7 @@ type Config struct {
 	// CACert is a PEM file that verifies the NRF's certificate; empty uses the system roots.
 	CACert string `json:"ca_cert"`
 	// NfInstanceID is the UPF's NF instance ID; empty takes a new UUID at every start, as the
-	// SD-Core SMF does.
+	// the TossiCore SMF does.
 	NfInstanceID string `json:"nf_instance_id"`
 	// FQDN of the UPF in its profile; empty uses the PFCP node ID.
 	FQDN   string  `json:"fqdn"`
