@@ -244,7 +244,7 @@ func TestHeartbeatWithoutMeterSendsStatusOnly(t *testing.T) {
 	}
 }
 
-// TestRegisterAgainWhenForgotten: 404 (TS 29.510) and 500 (SD-Core NRF v3.1.2 for an expired
+// TestRegisterAgainWhenForgotten: 404 (TS 29.510) and 500 (the TossiCore NRF for an expired
 // profile) to a heart-beat register again at once; other errors keep the heart-beat going.
 func TestRegisterAgainWhenForgotten(t *testing.T) {
 	for _, status := range []int{http.StatusNotFound, http.StatusInternalServerError} {
