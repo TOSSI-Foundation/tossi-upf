@@ -79,7 +79,7 @@ func New(cfg Config, nodeID string, ifs Interfaces, meter *LoadMeter, services .
 }
 
 // ClientTLS returns an HTTP client (TLS 1.2 or later, HTTP/2 over TLS) that verifies servers
-// against the PEM file caCert, or the system roots when it is empty. The SBI of SD-Core uses
+// against the PEM file caCert, or the system roots when it is empty. The TossiCore SBI uses
 // certificates of the chart's own CA.
 func ClientTLS(caCert string, timeout time.Duration) (*http.Client, error) {
 	tlsConf := &tls.Config{MinVersion: tls.VersionTLS12}
@@ -95,7 +95,7 @@ func ClientTLS(caCert string, timeout time.Duration) (*http.Client, error) {
 		tlsConf.RootCAs = pool
 	}
 	// A custom TLS configuration turns off net/http's automatic HTTP/2 unless asked for: the
-	// SD-Core NFs serve HTTP/2 over TLS.
+	// TossiCore NFs serve HTTP/2 over TLS.
 	transport := &http.Transport{TLSClientConfig: tlsConf, ForceAttemptHTTP2: true}
 	return &http.Client{Transport: transport, Timeout: timeout}, nil
 }
@@ -111,7 +111,7 @@ func (a *Agent) Registered() bool {
 }
 
 // Run registers, then sends a heart-beat every heartBeatTimer the NRF granted, until ctx ends.
-// A heart-beat answered 404 (TS 29.510) or 500 (the SD-Core NRF's answer for a profile it has
+// A heart-beat answered 404 (TS 29.510) or 500 (the TossiCore NRF's answer for a profile it has
 // expired) registers again at once.
 func (a *Agent) Run(ctx context.Context) {
 	for ctx.Err() == nil {
