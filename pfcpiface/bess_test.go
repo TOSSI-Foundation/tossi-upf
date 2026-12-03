@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Open Networking Foundation
-// SPDX-FileCopyrightText: 2026 TOSSI Foundation
 
 package pfcpiface
 
