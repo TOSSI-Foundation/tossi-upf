@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 coRAN LABS Private Limited
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
 // SPDX-License-Identifier: Apache-2.0
 
 // Package nupf serves Nupf_EventExposure (TS 29.564) for the event USER_DATA_USAGE_MEASURES:
