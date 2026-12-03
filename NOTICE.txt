@@ -1,0 +1,27 @@
+TOSSI Core UPF
+Copyright 2026 coRAN LABS Private Limited
+Copyright 2026 TOSSI Foundation
+
+This product is derived from the Aether SD-Core UPF (https://github.com/omec-project/upf),
+Copyright Open Networking Foundation and Intel Corporation, licensed under Apache-2.0.
+
+It includes:
+- BESS (Berkeley Extensible Software Switch), in bess/: Copyright the Regents of the
+  University of California and Nefeli Networks, licensed under BSD-3-Clause (see
+  bess/COPYING and bess/LICENSES/). Some BESS files carry MIT or Artistic-1.0-Perl
+  licences, as marked in each file.
+- pfcpsim test helpers, in internal/pfcpsim/: from https://github.com/omec-project/pfcpsim,
+  Copyright Open Networking Foundation, Intel Corporation and Ian Chen, Apache-2.0.
+- The CNDP driver, bess/core/drivers/cndp.{cc,h}: Copyright Intel Corporation,
+  BSD-3-Clause.
+See UPSTREAM.md for details.
+
+Modified by coRAN LABS Private Limited and the TOSSI Foundation, 2026. Files with
+substantial changes carry the coRAN LABS Private Limited and TOSSI Foundation copyright
+lines below the original ones; every change is recorded in the git history.
+
+The names of the copyright holders and contributors of BESS are not used to endorse or
+promote this product.
+TOSSI Core is not affiliated with or endorsed by the Linux Foundation, the Open
+Networking Foundation, the Aether project, Intel, Canonical, free5GC or Edgecom.
+Their names are used only to say where the code comes from.
