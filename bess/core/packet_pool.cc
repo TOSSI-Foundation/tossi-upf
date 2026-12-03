@@ -1,6 +1,5 @@
 // SPDX-FileCopyrightText: 2016-2017, Nefeli Networks, Inc.
 // SPDX-FileCopyrightText: 2017, The Regents of the University of California.
-// SPDX-FileCopyrightText: 2026 coRAN LABS Private Limited
 // SPDX-FileCopyrightText: 2026 TOSSI Foundation
 // SPDX-License-Identifier: BSD-3-Clause
 
