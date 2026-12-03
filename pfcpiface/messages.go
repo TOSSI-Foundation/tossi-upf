@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2020 Intel Corporation
-// SPDX-FileCopyrightText: 2026 TOSSI Foundation
 
 package pfcpiface
 

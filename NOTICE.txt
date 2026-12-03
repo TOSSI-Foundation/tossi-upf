@@ -15,9 +15,9 @@ It includes:
   BSD-3-Clause.
 See UPSTREAM.md for details.
 
-Modified by the TOSSI Foundation, 2026. Files with
-substantial changes carry the TOSSI Foundation copyright
-lines below the original ones; every change is recorded in the git history.
+Modified by the TOSSI Foundation, 2026. Upstream files keep their original notices,
+including files the TOSSI Foundation changed; files written by the TOSSI Foundation carry
+its copyright line. Every change is recorded in the git history.
 
 The names of the copyright holders and contributors of BESS are not used to endorse or
 promote this product.
