@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2020-present Open Networking Foundation
 # Copyright 2019-present Intel Corporation
-# SPDX-FileCopyrightText: 2026 coRAN LABS Private Limited
 # SPDX-FileCopyrightText: 2026 TOSSI Foundation
 
 # Stage builder: install BESS build dependencies from the imported source tree
