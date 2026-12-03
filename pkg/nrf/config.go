@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 coRAN LABS Private Limited
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
 // SPDX-License-Identifier: Apache-2.0
 
 // Package nrf registers the UPF at the NRF (TS 29.510 Nnrf_NFManagement): NFRegister with a UPF
