@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2019 Intel Corporation
 # Copyright 2023 Canonical Ltd.
+# SPDX-FileCopyrightText: 2026 coRAN LABS Private Limited
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
 
 import argparse
 import ipaddress
