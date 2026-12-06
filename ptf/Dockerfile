@@ -29,7 +29,7 @@ RUN python3 -m venv /opt/ptf-venv && \
     /opt/ptf-venv/bin/pip check
 
 # Install TRex traffic gen and library for TRex API
-FROM alpine:3.24@sha256:28bd5fe8b56d1bd048e5babf5b10710ebe0bae67db86916198a6eec434943f8b AS trex-builder
+FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS trex-builder
 ARG TREX_VER
 ARG TREX_EXT_LIBS
 ARG TREX_LIBS
