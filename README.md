@@ -1,172 +1,158 @@
-<!--
-SPDX-License-Identifier: Apache-2.0
-Copyright 2019 Intel Corporation
--->
+<!-- SPDX-FileCopyrightText: 2026 TOSSI Foundation -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
 
-# UPF
+<p align="center">
+  <img src="docs/images/tossi_logo.webp" width="96" alt="TOSSI logo">
+</p>
 
+<h1 align="center">TOSSI Core UPF</h1>
 
-This project implements a 4G/5G User Plane Function (UPF) compliant with 3GPP
-TS23.501. It follows the 3GPP Control and User Plane Separation (CUPS)
-architecture, making use of the PFCP protocol for the communication between
-SMF (5G) / SPGW-C (4G) and UPF.
+<p align="center">
+  The BESS-based User Plane Function of TOSSI Core: it forwards the user traffic of the PDU sessions set up by the SMF.
+</p>
 
-This UPF implementation is actively used as part of the
-TOSSI Core mobile core control plane.
-
-### Table Of Contents
-  * [Overview](#overview)
-  * [Feature List](#feature-list)
-  * [Getting Started](#getting-started)
-  * [Contributing](#contributing)
-  * [Support](#support)
-  * [License](#license)
-
+<p align="center">
+  <a href="https://github.com/TOSSI-Foundation/TOSSI-CORE"><b>TOSSI Core</b></a>
+  &nbsp;·&nbsp;
+  <a href="https://tossi.org/docs/">Documentation</a>
+  &nbsp;·&nbsp;
+  <a href="#build-from-source">Build from source</a>
+</p>
 
 ## Overview
 
-The UPF implementation consists of two layers:
+The UPF has two parts:
 
-- **PFCP Agent (`pfcp` image, _pfcpiface_ binary/module)**: a Go-based implementation of the PFCP northbound API used to interact with the mobile core control plane.
-- **Datapath:** responsible for the actual data plane packet processing.
+- **PFCP agent** (`pfcpiface`, image `pfcp`): a Go program that terminates N4 (PFCP) towards the SMF and translates
+  the session rules (PDR, FAR, QER) into the configuration of the data path.
+- **Data path** (image `bess`): packet processing built on BESS (Berkeley Extensible Software Switch). It handles
+  N3, N6 and N9 traffic, and runs with DPDK, AF_PACKET or AF_XDP ports.
 
-The PFCP Agent implements datapath plugins that translate
-  PFCP messages to datapath-specific configurations. We currently support below
-  datapath implementation:
-  - [BESS](./bess): a software-based datapath
-    built on top of the Berkeley Extensible Software Switch (BESS) framework.
-    For more details, please see the ONFConnect 2019 [talk](https://www.youtube.com/watch?v=fqJGWcwcOxE)
-    and demo videos [here](https://www.youtube.com/watch?v=KxK64jalKHw) and
-    [here](https://youtu.be/rWnZuJeUWi4).
-    > Note: BESS source is included in this repository under `bess/`.
+TOSSI Core can run this UPF or TOSSI Core eUPF. TOSSI Core UPF is based on the SD-Core UPF (Open Networking
+Foundation and Intel), which includes BESS.
 
-PFCP Agent internally abstracts different datapaths using a common API, while
-the different plug-ins can use specific southbound protocols to communicate with
-the different datapath instances. Support for new datapaths can be provided by
-implementing new plugins.
+| Item | Value |
+|---|---|
+| Version | 2.6.3 (file `VERSION`) |
+| Go module | `github.com/TOSSI-Foundation/tossi-upf` |
+| Images | `tossi/upf-bess`, `tossi/upf-pfcp` |
+| Licence | Apache-2.0; `bess/` is BSD-3-Clause (some files MIT or Artistic-1.0-Perl) |
 
-![UPF overview](./docs/images/upf-overview.jpg)
+Upstream features kept in this fork include PFCP association and heart-beats, session establishment and
+modification with PDRs, FARs and QERs, UE address allocation by the UPF, SDF filters, end marker packets,
+downlink data notification, per-slice and per-session rate limiting, ULCL and branching, and Prometheus metrics.
 
-This repository provides code to build two Docker images: `pfcp` (packaging the
-`pfcpiface` PFCP Agent binary) and `bess` (the BESS-based datapath).
+## What TOSSI adds
 
-To build all Docker images run:
+These changes are TOSSI work on top of the upstream UPF. The full record is in the git history.
 
-```
-make docker-build
-```
+| Change | Description |
+|---|---|
+| NRF registration | With the `nrf` section of `upf.jsonc`, the UPF registers with the NRF (TS 29.510), sends heart-beats and registers again when the NRF has expired its profile. It deregisters on stop. |
+| NF load | The heart-beat carries the load: the bit rate of the N3 and N6 ports as a percentage of `nf_load_bps` (or of the N3 slice rate limit). |
+| Nupf_EventExposure | With the `nupf_ee` section, the UPF serves `/nupf-ee/v1/ee-subscriptions` (TS 29.564) for the event USER_DATA_USAGE_MEASURES: volume and throughput per PDU session, sent periodically or once. Reports carry the S-NSSAI and DNN of the slices in `nrf.slices`. |
+| Flow totals | One collector reads the BESS flow-measure modules on a timer and keeps cumulative counts per rule, so usage reports and metrics do not take counts from each other. |
+| CNDP driver | A BESS port driver for AF_XDP through CNDP (`bess/core/drivers/cndp.{cc,h}`); the image builds CNDP from a pinned commit. |
+| TOSSI Core logging | `bessd` and the PFCP agent write log lines in the TOSSI Core format (`bess/core/tossi_log.{cc,h}`, tossi-libs logger). |
+| pfcpsim helpers | PFCP test helpers copied into `internal/pfcpsim/`. |
+| Licence clean-up | The GPL-2.0-only `qmp.py` vhost sample was removed from `bess/`; it is not used by the UPF. |
+| Rebranding | Module path, image names and comments changed to TOSSI names. |
 
-To build a selected image use `DOCKER_TARGETS`:
+## Interfaces
 
-```
-DOCKER_TARGETS=pfcp make docker-build
-```
+| Interface | Peer | Protocol and specification |
+|---|---|---|
+| N4 | SMF | PFCP (TS 29.244), UDP port 8805 |
+| N3 | gNB | GTP-U |
+| N9 | Other UPF | GTP-U |
+| N6 | Data network | IP |
+| SBI | NRF | Nnrf_NFManagement (TS 29.510), optional |
+| SBI | NWDAF and other consumers | Nupf_EventExposure (TS 29.564), optional |
 
-The images are named `tossi/upf-bess` and `tossi/upf-pfcp`.
+## Configuration
 
-### BESS-UPF Components
+The PFCP agent reads `upf.jsonc` (`pfcpiface -config upf.jsonc`). The sample is [`conf/upf.jsonc`](conf/upf.jsonc),
+and the keys are described in [`docs/configuration-guide.md`](docs/configuration-guide.md). Sections added by TOSSI:
 
-![upf](docs/images/upf.svg)
+| Section | Keys |
+|---|---|
+| `nrf` | `enable`, `uri`, `ca_cert`, `nf_instance_id`, `fqdn`, `plmns`, `slices`, `nf_load_bps`, `register_retry` |
+| `nupf_ee` | `enable`, `api_root`, `collect_interval`, `ca_cert` |
 
-### Zoom-in
+Set-up of the data path modes (simulation, AF_PACKET, AF_XDP, DPDK) is described in [`docs/INSTALL.md`](docs/INSTALL.md)
+and [`docs/dpdk-configuration.md`](docs/dpdk-configuration.md). A Kubernetes example is in
+[`deployments/upf-k8s.yaml`](deployments/upf-k8s.yaml). In TOSSI Core, the UPF is configured and started by the
+deployment.
 
-![bess-programming](docs/images/bess-programming.svg)
+## Build from source
 
-## Feature List
+The PFCP agent uses tossi-libs from a sibling folder (`replace ... => ../tossi-libs` in `go.mod`), so check out both
+repositories side by side:
 
-### PFCP Agent
-* PFCP Association Setup/Release and Heartbeats
-* Session Establishment/Modification with support for PFCP entities such as
-  Packet Detection Rules (PDRs), Forwarding Action Rules (FARs), QoS Enforcement
-  Rules (QERs).
-* UPF-initiated PFCP association
-* UPF-based UE IP address assignment
-* Application filtering using SDF filters
-* Generation of End Marker Packets
-* Downlink Data Notification (DDN) using PFCP Session Report
-* Integration with Prometheus for exporting PFCP and data plane-level metrics.
-* Application filtering using application PFDs (_**experimental**_).
+```sh
+git clone https://github.com/TOSSI-Foundation/tossi-libs
+git clone https://github.com/TOSSI-Foundation/tossi-upf
+cd tossi-upf
 
-### BESS-UPF
-* IPv4 support
-* N3, N4, N6, N9 interfacing
-* Single & Multi-port support
-* Monitoring/Debugging capabilities using
-  - tcpdump on individual BESS modules
-  - visualization web interface
-  - command line shell interface for displaying statistics
-* Static IP routing
-* Dynamic IP routing
-* Support for IPv4 datagrams reassembly
-* Support for IPv4 packets fragmentation
-* Support for UE IP NAT
-* Service Data Flow (SDF) configuration via N4/PFCP
-* I-UPF/A-UPF ULCL/Branching i.e., simultaneous N6/N9 support within PFCP session
-* Downlink Data Notification (DDN) - notification only (no buffering)
-* Basic QoS support, with per-slice and per-session rate limiting
-* Per-flow latency and throughput metrics
-* DSCP marking of GTPu packets by copying the DSCP value from the inner IP packet
-* GTPu path monitoring
-* Support for DPDK, AF_PACKET and AF_XDP modes
+# both images: tossi/upf-bess:<version> and tossi/upf-pfcp:<version>
+DOCKER_EXTRA_BUILD_ARGS="--build-context tossilibs=../tossi-libs" make docker-build
 
-## Getting started
-
-### Installation
-
-Please see installation document [here](docs/INSTALL.md) for details on how to
-set up the PFCP Agent with BESS-UPF.
-
-### Configuration
-
-Please see the configuration guide [here](docs/configuration-guide.md) to learn
-more about the different configurations.
-
-### Testing
-
-The UPF project currently implements three types of tests:
-  - Unit tests
-  - E2E integration tests
-  - PTF tests for BESS-UPF
-
-**Unit tests** for the PFCP Agent's code. To run unit tests use:
-
-```
-make test
+# one image only
+DOCKER_TARGETS=pfcp DOCKER_EXTRA_BUILD_ARGS="--build-context tossilibs=../tossi-libs" make docker-build
 ```
 
-**E2E integration tests** that verify the inter-working between the PFCP Agent
-and a datapath.
+Tests:
 
-We provide two modes of E2E integration tests: `native` and `docker`.
-
-The `native` mode invokes Go objects directly from the `go test` framework, thus
-it makes the test cases easier to debug. To run E2E integration tests for
-BESS-UPF in the `native` mode use:
-
-```
-make test-integration
+```sh
+make test               # unit tests of the PFCP agent
+make test-integration   # PFCP agent with the BESS data path
 ```
 
-**PTF tests for BESS-UPF** verify the BESS-based implementation of the UPF
-datapath (data plane). Details to run PTF tests for BESS-UPF can be found [here](./ptf/README.md).
+The PTF tests of the BESS data path are described in [`ptf/README.md`](ptf/README.md). `make help` lists the other
+targets.
 
-## Contributing
+## Project layout
 
-The UPF project welcomes new contributors. Feel free to propose a new feature,
-integrate a new UPF datapath or fix bugs!
-
-Before contributing, please follow these guidelines:
-
-* Check out [the developer guide](./docs/developer-guide.md).
-* We follow the best practices described in https://google.github.io/eng-practices/review/developer/.
-  Get familiar with them before submitting a PR.
-* Both unit and E2E integration tests must pass on CI. Please make sure that
-  tests are passing with your change (see [Testing](#testing) section).
-
-## Reach out to us through
-
-Raise a GitHub issue in this repository.
+```text
+bess/          BESS data path (BSD-3-Clause), with the TOSSI log format and the CNDP driver
+cmd/           pfcpiface main program
+conf/          sample upf.jsonc, BESS pipeline scripts, Prometheus and Grafana files
+deployments/   Kubernetes example
+docs/          installation, configuration and developer guides
+internal/      pfcpsim test helpers
+pfcpiface/     PFCP agent: sessions, rules, BESS plug-in, metrics, NRF and Nupf glue
+pkg/nrf/       NRF registration, heart-beat and load meter
+pkg/nupf/      Nupf_EventExposure service
+ptf/           PTF tests of the BESS data path
+test/          integration tests
+```
 
 ## License
 
-The project is licensed under the [Apache License, version 2.0](./LICENSES/Apache-2.0.txt).
+Licensed under the Apache License, Version 2.0 (see [LICENSE](LICENSE)). BESS in `bess/` is under the BSD-3-Clause
+licence (see `bess/COPYING` and `bess/LICENSES/`), and some of its files are under MIT or Artistic-1.0-Perl. The
+licence texts are in [`LICENSES/`](LICENSES). This repository contains code from the projects listed in References;
+their copyright notices are kept in the source files and in [NOTICE.txt](NOTICE.txt). Details are in
+[UPSTREAM.md](UPSTREAM.md).
+
+## References
+
+| Project | Use in this repository | Licence |
+|---|---|---|
+| [SD-Core UPF](https://github.com/omec-project/upf) (Open Networking Foundation, Intel) | Upstream project this UPF is forked from | Apache-2.0 |
+| [BESS](https://github.com/NetSys/bess) (University of California, Nefeli Networks) | Data path in `bess/` | BSD-3-Clause |
+| [pfcpsim](https://github.com/omec-project/pfcpsim) | Test helpers in `internal/pfcpsim/` | Apache-2.0 |
+| CNDP driver for BESS (Intel) | `bess/core/drivers/cndp.{cc,h}` | BSD-3-Clause |
+| [tossi-libs](https://github.com/TOSSI-Foundation/tossi-libs) | Logger and shared helpers | Apache-2.0 |
+| [go-pfcp](https://github.com/wmnsk/go-pfcp) | PFCP messages and IEs | MIT |
+| [gRPC-Go](https://github.com/grpc/grpc-go) | Control of the BESS data path | Apache-2.0 |
+| [Protocol Buffers for Go](https://github.com/protocolbuffers/protobuf-go) | BESS messages | BSD-3-Clause |
+| [Prometheus Go client](https://github.com/prometheus/client_golang) | Metrics | Apache-2.0 |
+| [go-reuseport](https://github.com/libp2p/go-reuseport) | PFCP sockets | ISC |
+| [zap](https://go.uber.org/zap) | Logging | MIT |
+| 3GPP TS 23.501 | System architecture for the 5G System | Specification |
+| 3GPP TS 29.244 | Interface between the Control Plane and the User Plane nodes (PFCP) | Specification |
+| 3GPP TS 29.281 | GTP-U | Specification |
+| 3GPP TS 29.510 | Network Function Repository Services | Specification |
+| 3GPP TS 29.564 | User Plane Function Services | Specification |
+| 3GPP TS 29.571 | Common Data Types for Service Based Interfaces | Specification |
