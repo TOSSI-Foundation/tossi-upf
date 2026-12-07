@@ -4,3 +4,4 @@
 *.bess  text    diff=python
 *.jpg   binary
 bess/core/testdata/test-pktcaptures/* -text
+*.webp  binary
