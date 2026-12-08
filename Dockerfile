@@ -26,11 +26,17 @@ RUN apt-get update && \
 # CNDP 25.08 (pinned) for the BESS CNDP driver (AF_XDP ports): builds on Ubuntu 26.04 with gcc 15 once warnings are
 # not errors; bessd links it statically and the staging below carries its shared deps (libxdp, libbpf, json-c, libnl)
 ARG CNDP_COMMIT=97548c6a8e332797780c07c8f036689e35d37d52
+# CNDP's meson option "machine" is "native" by default (-march=native: every instruction of the build host). Built for
+# the same CPU as BESS instead (CPU, haswell = AVX2): a build host with AVX-512 made a libcne_osal.so that stopped with
+# SIGILL (invalid opcode) on a CPU without it (live 2026-12-08: a VM on a Xeon 8260 that offers AVX2 only)
+ARG CPU=haswell
 RUN apt-get update && apt-get install -y --no-install-recommends git meson ninja-build pkg-config libbsd-dev \
     libjson-c-dev libnl-3-dev libnl-cli-3-dev libnuma-dev libpcap-dev libbpf-dev libxdp-dev libmosquitto-dev \
     libelf-dev && rm -rf /var/lib/apt/lists/* && \
     git clone -q https://github.com/CloudNativeDataPlane/cndp.git /cndp && cd /cndp && git checkout -q $CNDP_COMMIT && \
     sed -i "s/werror=true/werror=false/; s/'-Werror',\?//g" meson.build && \
+    sed -i "s/^option('machine', type: 'string', value: 'native'/option('machine', type: 'string', value: '$CPU'/" meson_options.txt && \
+    grep -q "option('machine', type: 'string', value: '$CPU'" meson_options.txt && \
     export CNE_DEST_DIR=/ && make -j16 && make install && ldconfig && pkg-config --modversion libcndp
 
 FROM builder AS bess-build
