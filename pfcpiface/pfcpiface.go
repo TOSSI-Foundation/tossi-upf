@@ -71,6 +71,7 @@ func (p *PFCPIface) mustInit() {
 
 	setupConfigHandler(httpMux, p.upf)
 	p.setupNupf(httpMux)
+	p.setupSliceMetrics()
 
 	var err error
 

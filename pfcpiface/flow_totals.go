@@ -32,6 +32,7 @@ type flowKey struct{ fseid, pdr uint64 }
 type flowTotals struct {
 	mu      sync.Mutex
 	modules [len(flowModules)]map[flowKey]*pb.FlowMeasureReadResponse_Statistic
+	readAt  time.Time // when the last read was folded in
 }
 
 func newFlowTotals() *flowTotals {
@@ -46,6 +47,7 @@ func newFlowTotals() *flowTotals {
 func (t *flowTotals) add(reads [len(flowModules)]*pb.FlowMeasureReadResponse) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	t.readAt = time.Now()
 	for i, r := range reads {
 		for _, s := range r.GetStatistics() {
 			k := flowKey{s.Fseid, s.Pdr}
@@ -75,6 +77,13 @@ func (t *flowTotals) forget(keep func(fseid uint64) bool) {
 			}
 		}
 	}
+}
+
+// lastRead is when the totals were last updated (zero before the first read).
+func (t *flowTotals) lastRead() time.Time {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.readAt
 }
 
 // snapshot returns copies of the totals, shaped as reads of the three modules.
@@ -190,6 +199,7 @@ func (b *bess) collectFlows(ctx context.Context, interval time.Duration, keep fu
 		reads := b.collectRead(rctx)
 		cancel()
 		b.flows.add(reads)
+		b.slices.add(reads[0])
 		b.flows.forget(keep)
 	}
 }
