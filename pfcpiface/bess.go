@@ -102,6 +102,9 @@ type bess struct {
 	// flows, when set, owns the flow measurements (flow_totals.go): SessionStats reports its
 	// cumulative totals instead of reading the read-and-clear modules itself.
 	flows *flowTotals
+	// slices, when set, adds every read of the pre-QoS flow-measure module to the per-slice
+	// counters (slice_metrics.go).
+	slices *sliceTotals
 }
 
 func (b *bess) IsConnected(accessIP *net.IP) bool {
@@ -598,7 +601,10 @@ func (b *bess) SessionStats(pc *PfcpNodeCollector, ch chan<- prometheus.Metric) 
 		// non-blocking for the dataplane anyway.
 		ctx, cancel := context.WithTimeout(context.Background(), time.Second*5)
 		defer cancel()
-		if reads, err = b.sessionFlows(ctx); err != nil {
+		reads, err = b.sessionFlows(ctx)
+		// The pre-QoS read is a delta whether or not a later read failed.
+		b.slices.add(reads[0])
+		if err != nil {
 			return err
 		}
 	}

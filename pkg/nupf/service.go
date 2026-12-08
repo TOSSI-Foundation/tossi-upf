@@ -6,6 +6,10 @@
 // eventNotifyUri. It serves any-UE subscriptions and subscriptions for one UE IPv4 address,
 // at PER_SESSION granularity; application and flow granularity, traffic filters, SUPI targets
 // and the other events are refused with 501.
+//
+// With Config.ThroughputStatistics, a THROUGHPUT_MEASUREMENT report also carries
+// throughputStatisticsMeasurement: the period's average rates and the peak rates, the highest
+// rate between two consecutive reads of the session's counters (Session.At) in the period.
 package nupf
 
 import (
@@ -33,6 +37,8 @@ type Session struct {
 	ID                                     uint64 // the UPF's F-SEID
 	UEIPv4                                 net.IP
 	ULBytes, DLBytes, ULPackets, DLPackets uint64
+	// At is when the counters were read (zero: unknown; then no peak is sampled).
+	At time.Time
 }
 
 // Sessions returns the current sessions with their cumulative usage.
@@ -50,6 +56,9 @@ type Config struct {
 	MaxExpiry time.Duration
 	// MinRepPeriod is the shortest reporting period accepted, in seconds (10).
 	MinRepPeriod int
+	// ThroughputStatistics adds throughputStatisticsMeasurement (average and peak rates) to the
+	// THROUGHPUT_MEASUREMENT reports.
+	ThroughputStatistics bool
 	// Client delivers the notifications.
 	Client *http.Client
 	Now    func() time.Time
@@ -85,6 +94,39 @@ type subscription struct {
 	// lastAt its time: a report carries the usage since then.
 	last   map[uint64]Session
 	lastAt time.Time
+	// peaks are the highest rates of each session since the previous report (statistics only).
+	peaks map[uint64]*peak
+}
+
+// peak follows one session's rates between reads of its counters.
+type peak struct {
+	prev                       Session // the previous read
+	ulBps, dlBps, ulPps, dlPps float64
+	sampled                    bool
+}
+
+// observe takes a read of the session: the rates since the previous read raise the peaks.
+func (p *peak) observe(se Session) {
+	if se.At.IsZero() || !se.At.After(p.prev.At) {
+		return
+	}
+	if !p.prev.At.IsZero() {
+		secs := se.At.Sub(p.prev.At).Seconds()
+		p.ulBps = max(p.ulBps, float64(delta(se.ULBytes, p.prev.ULBytes))*8/secs)
+		p.dlBps = max(p.dlBps, float64(delta(se.DLBytes, p.prev.DLBytes))*8/secs)
+		p.ulPps = max(p.ulPps, float64(delta(se.ULPackets, p.prev.ULPackets))/secs)
+		p.dlPps = max(p.dlPps, float64(delta(se.DLPackets, p.prev.DLPackets))/secs)
+		p.sampled = true
+	}
+	p.prev = se
+}
+
+// delta is the count between two reads; counters that restarted count from 0.
+func delta(c, b uint64) uint64 {
+	if c < b {
+		return c
+	}
+	return c - b
 }
 
 // New returns the service; sessions is its usage source.
@@ -195,7 +237,7 @@ func (s *Service) accept(req UpfEventSubscription) (*subscription, int, *Problem
 			Detail: "the subscription is not valid", InvalidParams: invalid,
 		}
 	}
-	sub := &subscription{last: map[uint64]Session{}}
+	sub := &subscription{last: map[uint64]Session{}, peaks: map[uint64]*peak{}}
 	for i, e := range req.EventList {
 		at := fmt.Sprintf("/subscription/eventList/%d", i)
 		switch {
@@ -254,6 +296,7 @@ func (s *Service) accept(req UpfEventSubscription) (*subscription, int, *Problem
 	for _, se := range s.sessions() {
 		if s.matches(sub, se) {
 			sub.last[se.ID] = se
+			sub.peaks[se.ID] = &peak{prev: se}
 		}
 	}
 	return sub, 0, nil
@@ -356,22 +399,16 @@ func (s *Service) immediate(sub *subscription) []NotificationItem {
 	var items []NotificationItem
 	for _, se := range s.sessions() {
 		if s.matches(sub, se) {
-			items = append(items, s.item(sub, se, Session{}, now, nil, 0))
+			items = append(items, s.item(sub, se, Session{}, now, nil, 0, nil))
 		}
 	}
 	return items
 }
 
 // item is the report of one session: the usage between base and cur, over secs seconds
-// (throughput only when secs > 0).
-func (s *Service) item(sub *subscription, cur, base Session, now time.Time, start *time.Time, secs float64) NotificationItem {
-	d := func(c, b uint64) uint64 {
-		if c < b { // the session's counters restarted: all of cur is new
-			return c
-		}
-		return c - b
-	}
-	ulB, dlB, ulP, dlP := d(cur.ULBytes, base.ULBytes), d(cur.DLBytes, base.DLBytes), d(cur.ULPackets, base.ULPackets), d(cur.DLPackets, base.DLPackets)
+// (throughput only when secs > 0); pk holds the peak rates of the period (statistics).
+func (s *Service) item(sub *subscription, cur, base Session, now time.Time, start *time.Time, secs float64, pk *peak) NotificationItem {
+	ulB, dlB, ulP, dlP := delta(cur.ULBytes, base.ULBytes), delta(cur.DLBytes, base.DLBytes), delta(cur.ULPackets, base.ULPackets), delta(cur.DLPackets, base.DLPackets)
 	m := UserDataUsageMeasurements{}
 	if sub.volume {
 		m.VolumeMeasurement = &VolumeMeasurement{
@@ -384,15 +421,35 @@ func (s *Service) item(sub *subscription, cur, base Session, now time.Time, star
 			UlThroughput: bitRate(float64(ulB) * 8 / secs), DlThroughput: bitRate(float64(dlB) * 8 / secs),
 			UlPacketThroughput: packetRate(float64(ulP) / secs), DlPacketThroughput: packetRate(float64(dlP) / secs),
 		}
+		if s.cfg.ThroughputStatistics {
+			m.ThroughputStatisticsMeasurement = statistics(float64(ulB)*8/secs, float64(dlB)*8/secs,
+				float64(ulP)/secs, float64(dlP)/secs, pk)
+		}
 	}
 	it := NotificationItem{EventType: EventUserDataUsageMeasures, Dnn: s.cfg.Dnn, Snssai: s.cfg.Snssai, TimeStamp: now.UTC(), StartTime: start}
 	if cur.UEIPv4 != nil {
 		it.UeIpv4Addr = cur.UEIPv4.String()
 	}
-	if m.VolumeMeasurement != nil || m.ThroughputMeasurement != nil {
+	if m.VolumeMeasurement != nil || m.ThroughputMeasurement != nil || m.ThroughputStatisticsMeasurement != nil {
 		it.UserDataUsageMeasurements = []UserDataUsageMeasurements{m}
 	}
 	return it
+}
+
+// statistics is the period's averages and peaks. A peak is never below the average: with no
+// read inside the period (or rates sampled over intervals that straddle its ends) the average
+// is the best bound known.
+func statistics(ulBps, dlBps, ulPps, dlPps float64, pk *peak) *ThroughputStatisticsMeasurement {
+	pu, pd, ppu, ppd := ulBps, dlBps, ulPps, dlPps
+	if pk != nil && pk.sampled {
+		pu, pd, ppu, ppd = max(pu, pk.ulBps), max(pd, pk.dlBps), max(ppu, pk.ulPps), max(ppd, pk.dlPps)
+	}
+	return &ThroughputStatisticsMeasurement{
+		UlAverageThroughput: bitRate(ulBps), DlAverageThroughput: bitRate(dlBps),
+		UlPeakThroughput: bitRate(pu), DlPeakThroughput: bitRate(pd),
+		UlAveragePacketThroughput: packetRate(ulPps), DlAveragePacketThroughput: packetRate(dlPps),
+		UlPeakPacketThroughput: packetRate(ppu), DlPeakPacketThroughput: packetRate(ppd),
+	}
 }
 
 type delivery struct {
@@ -413,21 +470,26 @@ func (s *Service) tick(ctx context.Context) {
 			delete(s.subs, id)
 			continue
 		}
+		if s.cfg.ThroughputStatistics && sub.throughput {
+			s.sample(sub, current)
+		}
 		if now.Before(sub.next) {
 			continue
 		}
 		start := sub.lastAt.UTC()
 		secs := now.Sub(sub.lastAt).Seconds()
 		next := map[uint64]Session{}
+		peaks := map[uint64]*peak{}
 		var items []NotificationItem
 		for _, se := range current {
 			if !s.matches(sub, se) {
 				continue
 			}
-			items = append(items, s.item(sub, se, sub.last[se.ID], now, &start, secs))
+			items = append(items, s.item(sub, se, sub.last[se.ID], now, &start, secs, sub.peaks[se.ID]))
 			next[se.ID] = se
+			peaks[se.ID] = &peak{prev: se} // the next period's peaks start from this read
 		}
-		sub.last, sub.lastAt, sub.next = next, now, now.Add(sub.period)
+		sub.last, sub.lastAt, sub.next, sub.peaks = next, now, now.Add(sub.period), peaks
 		sub.reports++
 		final := sub.maxReports > 0 && sub.reports >= sub.maxReports
 		if final {
@@ -440,6 +502,24 @@ func (s *Service) tick(ctx context.Context) {
 	s.mu.Unlock()
 	for _, d := range out {
 		s.notify(ctx, d)
+	}
+}
+
+// sample folds the current reads into the subscription's peaks (s.mu held).
+func (s *Service) sample(sub *subscription, current []Session) {
+	for _, se := range current {
+		if !s.matches(sub, se) {
+			continue
+		}
+		p, ok := sub.peaks[se.ID]
+		if !ok {
+			p = &peak{prev: sub.last[se.ID]}
+			if p.prev.At.IsZero() { // a session new in this period: its first read starts the rates
+				p.prev = se
+			}
+			sub.peaks[se.ID] = p
+		}
+		p.observe(se)
 	}
 }
 

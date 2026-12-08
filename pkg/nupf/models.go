@@ -90,8 +90,9 @@ type NotificationItem struct {
 }
 
 type UserDataUsageMeasurements struct {
-	VolumeMeasurement     *VolumeMeasurement     `json:"volumeMeasurement,omitempty"`
-	ThroughputMeasurement *ThroughputMeasurement `json:"throughputMeasurement,omitempty"`
+	VolumeMeasurement               *VolumeMeasurement               `json:"volumeMeasurement,omitempty"`
+	ThroughputMeasurement           *ThroughputMeasurement           `json:"throughputMeasurement,omitempty"`
+	ThroughputStatisticsMeasurement *ThroughputStatisticsMeasurement `json:"throughputStatisticsMeasurement,omitempty"`
 }
 
 // VolumeMeasurement: volumes are TS 29.571 TrafficVolume strings ("1234 B"), packet counts Uint64.
@@ -110,6 +111,19 @@ type ThroughputMeasurement struct {
 	DlThroughput       string `json:"dlThroughput"`
 	UlPacketThroughput string `json:"ulPacketThroughput"`
 	DlPacketThroughput string `json:"dlPacketThroughput"`
+}
+
+// ThroughputStatisticsMeasurement: the period's average and peak bit and packet rates (BitRate
+// and PacketRate strings). Attribute names are the YAML's, including "dlPeakThroughPut".
+type ThroughputStatisticsMeasurement struct {
+	UlAverageThroughput       string `json:"ulAverageThroughput"`
+	DlAverageThroughput       string `json:"dlAverageThroughput"`
+	UlPeakThroughput          string `json:"ulPeakThroughput"`
+	DlPeakThroughput          string `json:"dlPeakThroughPut"`
+	UlAveragePacketThroughput string `json:"ulAveragePacketThroughput"`
+	DlAveragePacketThroughput string `json:"dlAveragePacketThroughput"`
+	UlPeakPacketThroughput    string `json:"ulPeakPacketThroughput"`
+	DlPeakPacketThroughput    string `json:"dlPeakPacketThroughput"`
 }
 
 type PatchItem struct {

@@ -337,3 +337,73 @@ func TestSubscriptionEnds(t *testing.T) {
 		t.Error("subscription kept after the subscriber answered 404")
 	}
 }
+
+// read is session 1 (ue1) read at t0+secs.
+func read(secs int, ulB, dlB, ulP, dlP uint64) Session {
+	s := session(1, ue1, ulB, dlB, ulP, dlP)
+	s.At = t0.Add(time.Duration(secs) * time.Second)
+	return s
+}
+
+// TestThroughputStatistics: with ThroughputStatistics, a THROUGHPUT_MEASUREMENT report carries
+// the period's average rates and the highest rate between two reads (never below the average);
+// the attribute names are the YAML's (dlPeakThroughPut); without it, the reports are unchanged.
+func TestThroughputStatistics(t *testing.T) {
+	h := newHarness(t)
+	h.svc.cfg.ThroughputStatistics = true
+	h.set(read(0, 0, 0, 0, 0))
+	if status, _, _ := h.subscribe(func(s *UpfEventSubscription) {
+		s.EventList[0].MeasurementTypes = []string{MeasurementThroughput}
+	}); status != http.StatusCreated {
+		t.Fatalf("create %d", status)
+	}
+	// Reads every 5 s: 5000 B up in the first (8 kbit/s), 20000 B in the second (32 kbit/s).
+	h.set(read(5, 5_000, 1_000, 5, 1))
+	h.step(5 * time.Second)
+	h.set(read(10, 25_000, 2_000, 30, 2))
+	h.step(5 * time.Second)
+	notes := h.notifications()
+	if len(notes) != 1 {
+		t.Fatalf("%d notifications", len(notes))
+	}
+	m := notes[0].NotificationItems[0].UserDataUsageMeasurements[0]
+	want := ThroughputStatisticsMeasurement{
+		UlAverageThroughput: "20.000 Kbps", DlAverageThroughput: "1.600 Kbps",
+		UlPeakThroughput: "32.000 Kbps", DlPeakThroughput: "1.600 Kbps",
+		UlAveragePacketThroughput: "3.000 pps", DlAveragePacketThroughput: "0.200 pps",
+		UlPeakPacketThroughput: "5.000 pps", DlPeakPacketThroughput: "0.200 pps",
+	}
+	if m.ThroughputStatisticsMeasurement == nil || *m.ThroughputStatisticsMeasurement != want {
+		t.Fatalf("statistics %+v, want %+v", m.ThroughputStatisticsMeasurement, want)
+	}
+	if m.ThroughputMeasurement == nil || m.ThroughputMeasurement.UlThroughput != "20.000 Kbps" || m.VolumeMeasurement != nil {
+		t.Errorf("measurements %+v", m)
+	}
+	raw, err := json.Marshal(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range []string{`"dlPeakThroughPut":"1.600 Kbps"`, `"ulPeakThroughput":"32.000 Kbps"`, `"ulAveragePacketThroughput"`} {
+		if !bytes.Contains(raw, []byte(k)) {
+			t.Errorf("%s not in %s", k, raw)
+		}
+	}
+	// The next period's peak covers only its own reads: an idle period peaks at 0.
+	h.set(read(15, 25_000, 2_000, 30, 2))
+	h.step(5 * time.Second)
+	h.set(read(20, 25_000, 2_000, 30, 2))
+	h.step(5 * time.Second)
+	if s := h.notifications()[1].NotificationItems[0].UserDataUsageMeasurements[0].ThroughputStatisticsMeasurement; s == nil || s.UlPeakThroughput != "0.000 Kbps" {
+		t.Errorf("idle period statistics %+v", s)
+	}
+
+	// Off (the default): no statistics.
+	h2 := newHarness(t)
+	h2.set(read(0, 0, 0, 0, 0))
+	h2.subscribe(nil)
+	h2.set(read(10, 1_000, 0, 1, 0))
+	h2.step(10 * time.Second)
+	if m := h2.notifications()[0].NotificationItems[0].UserDataUsageMeasurements[0]; m.ThroughputStatisticsMeasurement != nil {
+		t.Errorf("statistics reported while disabled: %+v", m.ThroughputStatisticsMeasurement)
+	}
+}
