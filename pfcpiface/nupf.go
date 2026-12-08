@@ -25,6 +25,9 @@ type NupfEEConfig struct {
 	APIRoot string `json:"api_root"`
 	// CollectInterval is the period of the flow-measure reads (default 5s).
 	CollectInterval string `json:"collect_interval"`
+	// ThroughputStatistics adds throughputStatisticsMeasurement (average and peak rates; peaks
+	// over the collect interval) to the THROUGHPUT_MEASUREMENT reports. Default off.
+	ThroughputStatistics bool `json:"throughput_statistics"`
 	// CACert verifies https notification URIs; empty uses the system roots.
 	CACert string `json:"ca_cert"`
 }
@@ -83,7 +86,7 @@ func (p *PFCPIface) setupNupf(mux *http.ServeMux) {
 	if err != nil {
 		logger.PfcpLog.Fatalw("nupf_ee.ca_cert could not be read", "error", err)
 	}
-	cfg := nupf.Config{APIRoot: p.conf.NupfEE.APIRoot, Client: client}
+	cfg := nupf.Config{APIRoot: p.conf.NupfEE.APIRoot, Client: client, ThroughputStatistics: p.conf.NupfEE.ThroughputStatistics}
 	cfg.Snssai, cfg.Dnn = reportSlice(p.conf.NRF.Slices)
 	switch s := p.conf.NRF.Slices; {
 	case len(s) > 1:
@@ -170,6 +173,7 @@ func (p *PFCPIface) usageSessions() []nupf.Session {
 		return nil
 	}
 	byID := map[uint64]*nupf.Session{}
+	at := b.flows.lastRead()
 	for _, s := range b.flows.snapshot()[0].GetStatistics() {
 		session, ok := p.findSession(s.Fseid)
 		if !ok {
@@ -181,7 +185,7 @@ func (p *PFCPIface) usageSessions() []nupf.Session {
 		}
 		se, seen := byID[s.Fseid]
 		if !seen {
-			se = &nupf.Session{ID: s.Fseid}
+			se = &nupf.Session{ID: s.Fseid, At: at}
 			for _, r := range session.pdrs {
 				if r.IsUplink() && r.ueAddress > 0 {
 					se.UEIPv4 = int2ip(r.ueAddress)
@@ -225,5 +229,5 @@ func (p *PFCPIface) findSession(fseid uint64) (PFCPSession, bool) {
 }
 
 func (c NupfEEConfig) String() string {
-	return fmt.Sprintf("{Enable:%t APIRoot:%s CollectInterval:%s}", c.Enable, c.APIRoot, c.CollectInterval)
+	return fmt.Sprintf("{Enable:%t APIRoot:%s CollectInterval:%s ThroughputStatistics:%t}", c.Enable, c.APIRoot, c.CollectInterval, c.ThroughputStatistics)
 }

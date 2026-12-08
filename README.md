@@ -50,7 +50,8 @@ These changes are TOSSI work on top of the upstream UPF. The full record is in t
 |---|---|
 | NRF registration | With the `nrf` section of `upf.jsonc`, the UPF registers with the NRF (TS 29.510), sends heart-beats and registers again when the NRF has expired its profile. It deregisters on stop. |
 | NF load | The heart-beat carries the load: the bit rate of the N3 and N6 ports as a percentage of `nf_load_bps` (or of the N3 slice rate limit). |
-| Nupf_EventExposure | With the `nupf_ee` section, the UPF serves `/nupf-ee/v1/ee-subscriptions` (TS 29.564) for the event USER_DATA_USAGE_MEASURES: volume and throughput per PDU session, sent periodically or once. Reports carry the S-NSSAI and DNN of the slices in `nrf.slices`. |
+| Nupf_EventExposure | With the `nupf_ee` section, the UPF serves `/nupf-ee/v1/ee-subscriptions` (TS 29.564) for the event USER_DATA_USAGE_MEASURES: volume and throughput per PDU session, sent periodically or once. Reports carry the S-NSSAI and DNN of the slices in `nrf.slices`. With `throughput_statistics` (off by default), throughput reports also carry the average and peak rates (`throughputStatisticsMeasurement`). |
+| Per-slice metrics | With `measure_flow`, the PFCP agent exports `upf_slice_bytes_total` and `upf_slice_packets_total` per direction, labelled with the S-NSSAI when `nrf.slices` lists exactly one. |
 | Flow totals | One collector reads the BESS flow-measure modules on a timer and keeps cumulative counts per rule, so usage reports and metrics do not take counts from each other. |
 | CNDP driver | A BESS port driver for AF_XDP through CNDP (`bess/core/drivers/cndp.{cc,h}`); the image builds CNDP from a pinned commit. |
 | TOSSI Core logging | `bessd` and the PFCP agent write log lines in the TOSSI Core format (`bess/core/tossi_log.{cc,h}`, tossi-libs logger). |
@@ -77,7 +78,7 @@ and the keys are described in [`docs/configuration-guide.md`](docs/configuration
 | Section | Keys |
 |---|---|
 | `nrf` | `enable`, `uri`, `ca_cert`, `nf_instance_id`, `fqdn`, `plmns`, `slices`, `nf_load_bps`, `register_retry` |
-| `nupf_ee` | `enable`, `api_root`, `collect_interval`, `ca_cert` |
+| `nupf_ee` | `enable`, `api_root`, `collect_interval`, `throughput_statistics`, `ca_cert` |
 
 Set-up of the data path modes (simulation, AF_PACKET, AF_XDP, DPDK) is described in [`docs/INSTALL.md`](docs/INSTALL.md)
 and [`docs/dpdk-configuration.md`](docs/dpdk-configuration.md). A Kubernetes example is in
