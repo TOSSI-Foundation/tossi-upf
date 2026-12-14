@@ -42,9 +42,15 @@
 extern uint64_t tsc_hz;
 
 static inline uint64_t rdtsc(void) {
+#if defined(__aarch64__)
+  uint64_t v;  // the generic timer's virtual count: constant rate, every core
+  __asm__ __volatile__("isb; mrs %0, cntvct_el0" : "=r"(v));
+  return v;
+#else
   uint32_t hi, lo;
   __asm__ __volatile__("rdtsc" : "=a"(lo), "=d"(hi));
   return (uint64_t)lo | ((uint64_t)hi << 32);
+#endif
 }
 
 static inline uint64_t tsc_to_ns(uint64_t cycles) {

@@ -32,9 +32,9 @@
 #include <stddef.h>
 #include <string.h>
 #ifdef _MSC_VER
-#include <nmmintrin.h>
+#include "utils/x86compat.h"
 #else
-#include <x86intrin.h>
+#include "utils/x86compat.h"
 #endif
 
 /* $Id$ */

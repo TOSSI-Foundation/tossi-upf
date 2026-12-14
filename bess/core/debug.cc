@@ -424,8 +424,10 @@ static void TrapHandler(int sig_num, siginfo_t *info, void *ucontext) {
   trap_ip = reinterpret_cast<void *>(uc->uc_mcontext.gregs[REG_EIP]);
 #elif __x86_64
   trap_ip = reinterpret_cast<void *>(uc->uc_mcontext.gregs[REG_RIP]);
+#elif __aarch64__
+  trap_ip = reinterpret_cast<void *>(uc->uc_mcontext.pc);  // arm64: the faulting instruction
 #else
-#error neither x86 or x86-64
+#error neither x86, x86-64 nor arm64
 #endif
 
   if (is_fatal) {

@@ -23,7 +23,7 @@
           - libc-ares2
           - libelf1
           - libfdt1
-          - libipsec-mb2
+          - "{{ 'libipsec-mb2' if ansible_architecture == 'x86_64' else 'ca-certificates' }}"   # Intel IPsec (x86 only)
           - libgflags2.2
           - libgoogle-glog0v6
           - libgrpc++1.51t64

@@ -93,7 +93,11 @@ static inline uint64_t align_ceil_pow2(uint64_t v) {
 #define INST_BARRIER() asm volatile("" ::: "memory")
 #define LOAD_BARRIER() INST_BARRIER()
 #define STORE_BARRIER() INST_BARRIER()
+#if defined(__aarch64__)
+#define FULL_BARRIER() asm volatile("dmb ish" ::: "memory")
+#else
 #define FULL_BARRIER() asm volatile("mfence" ::: "memory")
+#endif
 
 // Put this in the declarations for a class to be uncopyable.
 #define DISALLOW_COPY(TypeName) TypeName(const TypeName &) = delete

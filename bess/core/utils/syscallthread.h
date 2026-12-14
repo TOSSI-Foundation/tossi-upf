@@ -37,7 +37,7 @@
 #include <cerrno>
 #include <thread>
 
-#include <nmmintrin.h>
+#include "utils/x86compat.h"
 #include <signal.h>
 
 namespace bess {

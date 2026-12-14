@@ -151,9 +151,13 @@ typedef uint64_t phys_addr_t;
 #define llring_likely(x) __builtin_expect(!!(x), 1)
 #define llring_unlikely(x) __builtin_expect(!!(x), 0)
 
+#if defined(__aarch64__)
+static inline void llring_pause(void) { asm volatile("yield" ::: "memory"); }  /* arm64 spin hint */
+#else
 #include <emmintrin.h>
 
 static inline void llring_pause(void) { _mm_pause(); }
+#endif
 
 #endif
 

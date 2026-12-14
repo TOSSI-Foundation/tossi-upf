@@ -35,7 +35,7 @@
 
 #include <string>
 
-#include <x86intrin.h>
+#include "utils/x86compat.h"
 
 #include <glog/logging.h>
 
@@ -43,7 +43,7 @@
 #define __ymm_aligned __attribute__((aligned(32)))
 #define __zmm_aligned __attribute__((aligned(64)))
 
-#if !__SSE4_2__
+#if !__SSE4_2__ && !defined(__aarch64__)
 #error CPU must be at least Intel Nehalem equivalent (SSE4.2 required)
 #endif
 

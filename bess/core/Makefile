@@ -74,7 +74,8 @@ ALWAYS_DYN_LIBS := -lpcap -lpthread -ldl -lgrpc++ -lgrpc -lgpr -labsl_synchroniz
 # These libraries are not supported by pkg-config.
 ALWAYS_LIBS := -lgflags -lnuma
 # If pkg-config is available, we just need a list of the dependencies.
-PKG_CONFIG_DEPS := libdpdk libglog protobuf libcndp
+# CNDP (AF_XDP ports) is x86 only (it requires SSE4.2): on arm64 BESS is built without its CNDP driver (2026-12-14)
+PKG_CONFIG_DEPS := libdpdk libglog protobuf $(shell pkg-config --exists libcndp 2>/dev/null && echo libcndp)
 # If pkg-config is not available, we need to list the libs we depend on.
 NO_PKG_CONFIG_LIBS := -lglog -lgflags -lprotobuf
 # If pkg-config is not available and we're static linking, we also need
@@ -112,6 +113,12 @@ CXXFLAGS += -std=c++17 -g3 -ggdb3 -march=$(CPU) \
             $(PKG_CFLAGS)
 
 PERMISSIVE := -Wno-unused-parameter -Wno-missing-field-initializers
+# arm64: char is unsigned there and signed on x86; BESS is written for a signed char (2026-12-14)
+ifeq ($(shell uname -m),aarch64)
+  CXXFLAGS += -fsigned-char
+  # its checksums read 16-bit header fields as 32-bit words: what the x86 assembly did, C may only do without strict aliasing
+  CXXFLAGS += -fno-strict-aliasing
+endif
 
 # -Wshadow should not be used for g++ 4.x, as it has too many false positives
 ifeq "$(shell expr $(CXXCOMPILER) = g++ \& $(CXXVERSION) \< 50000)" "0"
@@ -230,6 +237,9 @@ PROTOCFLAGS += --cpp_out=./pb --grpc_out=./pb --plugin=protoc-gen-grpc=$(PROTOC_
 # sources -- it's just all the files in all modules/.
 # Use MODULE_SRCS below, which filters them out, when that's important.
 DRIVERS := $(foreach dir,drivers $(DRIVER_PLUGINS),$(wildcard $(dir)/*.cc))
+ifeq ($(filter libcndp,$(PKG_CONFIG_DEPS)),)
+  DRIVERS := $(filter-out drivers/cndp.cc,$(DRIVERS))
+endif
 MODULES := $(foreach dir,modules,$(wildcard $(dir)/*.cc))
 UTILS := $(foreach dir,utils $(UTIL_PLUGINS),$(wildcard $(dir)/*.cc))
 GATE_HOOK_SRCS := $(foreach dir,gate_hooks $(GATE_HOOK_PLUGINS),$(wildcard $(dir)/*.cc))

@@ -33,7 +33,7 @@
 #define BESS_UTILS_COPY_H_
 
 #include <glog/logging.h>
-#include <x86intrin.h>
+#include "utils/x86compat.h"
 
 #include <cstring>
 

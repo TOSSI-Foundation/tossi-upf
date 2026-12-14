@@ -26,18 +26,12 @@ RUN apt-get update && \
 # CNDP 25.08 (pinned) for the BESS CNDP driver (AF_XDP ports): builds on Ubuntu 26.04 with gcc 15 once warnings are
 # not errors; bessd links it statically and the staging below carries its shared deps (libxdp, libbpf, json-c, libnl)
 ARG CNDP_COMMIT=97548c6a8e332797780c07c8f036689e35d37d52
-# CNDP's meson option "machine" is "native" by default (-march=native: every instruction of the build host). Built for
-# the same CPU as BESS instead (CPU, haswell = AVX2): a build host with AVX-512 made a libcne_osal.so that stopped with
-# SIGILL (invalid opcode) on a CPU without it (live 2026-12-08: a VM on a Xeon 8260 that offers AVX2 only)
-ARG CPU=haswell
 RUN apt-get update && apt-get install -y --no-install-recommends git meson ninja-build pkg-config libbsd-dev \
     libjson-c-dev libnl-3-dev libnl-cli-3-dev libnuma-dev libpcap-dev libbpf-dev libxdp-dev libmosquitto-dev \
     libelf-dev && rm -rf /var/lib/apt/lists/* && \
-    git clone -q https://github.com/CloudNativeDataPlane/cndp.git /cndp && cd /cndp && git checkout -q $CNDP_COMMIT && \
+    if [ "$(uname -m)" = x86_64 ]; then git clone -q https://github.com/CloudNativeDataPlane/cndp.git /cndp && cd /cndp && git checkout -q $CNDP_COMMIT && \
     sed -i "s/werror=true/werror=false/; s/'-Werror',\?//g" meson.build && \
-    sed -i "s/^option('machine', type: 'string', value: 'native'/option('machine', type: 'string', value: '$CPU'/" meson_options.txt && \
-    grep -q "option('machine', type: 'string', value: '$CPU'" meson_options.txt && \
-    export CNE_DEST_DIR=/ && make -j16 && make install && ldconfig && pkg-config --modversion libcndp
+    export CNE_DEST_DIR=/ && make -j16 && make install && ldconfig && pkg-config --modversion libcndp; else echo "CNDP is x86 only: BESS without its CNDP driver on $(uname -m)"; fi
 
 FROM builder AS bess-build
 
@@ -47,7 +41,7 @@ ARG MAKEFLAGS
 # no .git); the image build passes it, as for the image's labels
 ARG VERSION=dev
 ENV CPU=${CPU} MAKEFLAGS=${MAKEFLAGS} PLUGINS_DIR=plugins VERSION=${VERSION}
-ENV PKG_CONFIG_PATH=/usr/lib/pkgconfig:/usr/lib/x86_64-linux-gnu/pkgconfig:/usr/local/lib/pkgconfig:/usr/local/lib/x86_64-linux-gnu/pkgconfig
+ENV PKG_CONFIG_PATH=/usr/lib/pkgconfig:/usr/lib/x86_64-linux-gnu/pkgconfig:/usr/local/lib/pkgconfig:/usr/local/lib/x86_64-linux-gnu/pkgconfig:/usr/lib/aarch64-linux-gnu/pkgconfig:/usr/local/lib/aarch64-linux-gnu/pkgconfig
 ENV BESS_LINK_DYNAMIC=1
 
 WORKDIR /bess
@@ -57,6 +51,7 @@ RUN cp -a protobuf /protobuf && \
     mv sample_plugin plugins
 
 RUN PLUGINS=$(find "$PLUGINS_DIR" -mindepth 1 -maxdepth 1 -type d) && \
+    if [ "$(uname -m)" = aarch64 ] && [ "$CPU" = haswell ]; then export CPU=armv8.2-a+crc+crypto; fi && \
     CMD="./build.py bess" && \
     for PLUGIN in $PLUGINS; do \
         CMD="$CMD --plugin \"$PLUGIN\""; \
@@ -78,14 +73,14 @@ RUN mkdir -p /staging/lib && \
     for lib in $(ldd /bin/bessd 2>/dev/null | grep -E '/usr/(local/)?lib' | awk '{print $3}'); do \
       cp -aL "${lib}"* /staging/lib/ 2>/dev/null || true; \
     done && \
-    cp -aL /usr/lib/x86_64-linux-gnu/librte_*.so* /staging/lib/ 2>/dev/null || true && \
+    cp -aL /usr/lib/$(uname -m)-linux-gnu/librte_*.so* /staging/lib/ 2>/dev/null || true && \
     mkdir -p /staging/opt/bess/lib/dpdk-pmds && \
     missing_pats="" && \
     for pat in librte_mempool_ring librte_bus_vdev librte_bus_pci; do \
       found=0; \
       for f in /staging/lib/"${pat}".so*; do \
         if [ -f "$f" ]; then \
-          ln -sf "/usr/local/lib/x86_64-linux-gnu/$(basename "$f")" \
+          ln -sf "/usr/local/lib/$(uname -m)-linux-gnu/$(basename "$f")" \
             /staging/opt/bess/lib/dpdk-pmds/; \
           found=1; \
         fi; \
@@ -99,7 +94,7 @@ RUN mkdir -p /staging/lib && \
       found=0; \
       for f in /staging/lib/"${pat}".so*; do \
         if [ -f "$f" ]; then \
-          ln -sf "/usr/local/lib/x86_64-linux-gnu/$(basename "$f")" \
+          ln -sf "/usr/local/lib/$(uname -m)-linux-gnu/$(basename "$f")" \
             /staging/opt/bess/lib/dpdk-pmds/; \
           found=1; \
         fi; \
@@ -114,7 +109,7 @@ RUN mkdir -p /staging/lib && \
                librte_net_ixgbe librte_net_idpf librte_net_cpfl; do \
       for f in /staging/lib/"${pat}".so*; do \
         if [ -f "$f" ]; then \
-          ln -sf "/usr/local/lib/x86_64-linux-gnu/$(basename "$f")" \
+          ln -sf "/usr/local/lib/$(uname -m)-linux-gnu/$(basename "$f")" \
             /staging/opt/bess/lib/dpdk-pmds/; \
         fi; \
       done; \
@@ -174,7 +169,8 @@ RUN apt-get update && apt-get install -y \
 # - The exact set of required shared objects may change between DPDK/BESS releases
 # - Maintaining a fragile, version-specific list of libraries is error-prone
 # - Image size impact has been evaluated and is acceptable for this component
-COPY --from=bess-build /staging/lib/ /usr/local/lib/x86_64-linux-gnu/
+COPY --from=bess-build /staging/lib/ /tmp/bess-lib/
+RUN mkdir -p /usr/local/lib/$(uname -m)-linux-gnu && cp -a /tmp/bess-lib/. /usr/local/lib/$(uname -m)-linux-gnu/ && rm -rf /tmp/bess-lib && ldconfig
 COPY --from=bess-build /staging/opt/bess/lib/dpdk-pmds/ /opt/bess/lib/dpdk-pmds/
 # BESS owns the staged PMD selection.  The final image only copies the selected
 # directory and refreshes the dynamic linker cache.

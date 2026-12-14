@@ -33,6 +33,11 @@
 #ifndef BESS_UTILS_MCSLOCK_H_
 #define BESS_UTILS_MCSLOCK_H_
 
+#if defined(__aarch64__)
+#define BESS_PAUSE() asm volatile("yield" ::: "memory")  // arm64 spin hint
+#else
+#define BESS_PAUSE() __builtin_ia32_pause()
+#endif
 struct mcslock_node {
   struct mcslock_node *volatile next;
   volatile char locked;
@@ -63,10 +68,16 @@ static inline void mcs_lock(mcslock_t *lock, mcslock_node_t *mynode) {
   /* it's hold by others. queue up and spin on the node of myself */
   pre->next = mynode;
 
-  asm volatile("sfence" ::: "memory");
+  
+#if defined(__aarch64__)
+      asm volatile("dmb ishst" ::: "memory");
+#else
+      asm volatile("sfence" ::: "memory");
+#endif
+
 
   while (mynode->locked) {
-    __builtin_ia32_pause();
+    BESS_PAUSE();
   }
 }
 
@@ -76,8 +87,14 @@ static inline void mcs_unlock(mcslock_t *lock, mcslock_node_t *mynode) {
       return;
 
     while (mynode->next == nullptr) {
+      
+#if defined(__aarch64__)
+      asm volatile("dmb ishld" ::: "memory");
+#else
       asm volatile("lfence" ::: "memory");
-      __builtin_ia32_pause();
+#endif
+
+      BESS_PAUSE();
     }
   }
 

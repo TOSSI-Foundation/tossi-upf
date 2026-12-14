@@ -37,7 +37,7 @@
 #ifndef BESS_UTILS_CHECKSUM_H_
 #define BESS_UTILS_CHECKSUM_H_
 
-#include <x86intrin.h>
+#include "utils/x86compat.h"
 
 #include "common.h"
 #include "ip.h"
@@ -222,6 +222,7 @@ static inline bool VerifyIpv4NoOptChecksum(const Ipv4 &iph) {
 
   // Calculate internet checksum, the optimized way is
   // 1. get 32-bit one's complement sum including carrys
+#if defined(__x86_64__)
   asm("addl %[u1], %[sum]   \n\t"
       "adcl %[u2], %[sum]   \n\t"
       "adcl %[u3], %[sum]   \n\t"
@@ -230,6 +231,13 @@ static inline bool VerifyIpv4NoOptChecksum(const Ipv4 &iph) {
       : [sum] "+r"(sum)
       : [u1] "m"(buf32[1]), [u2] "m"(buf32[2]), [u3] "m"(buf32[3]),
         [u4] "m"(buf32[4]));
+#else
+  {  // arm64: the same 32-bit one's complement sum (end-around carries) in C
+    uint64_t s_ = static_cast<uint64_t>(sum) + static_cast<uint32_t>(buf32[1]) + static_cast<uint32_t>(buf32[2]) + static_cast<uint32_t>(buf32[3]) + static_cast<uint32_t>(buf32[4]);
+    s_ = (s_ & 0xFFFFFFFF) + (s_ >> 32);
+    sum = static_cast<uint32_t>((s_ & 0xFFFFFFFF) + (s_ >> 32));
+  }
+#endif
 
   // 2. reduce to 16-bit unsigned integer and negate
   return FoldChecksum(sum) == 0;
@@ -245,6 +253,7 @@ static inline uint16_t CalculateIpv4NoOptChecksum(const Ipv4 &iph) {
 
   // Calculate internet checksum, the optimized way is
   // 1. get 32-bit one's complement sum including carrys
+#if defined(__x86_64__)
   asm("addl %[u1], %[sum]    \n\t"
       "adcl %[u2], %[sum]    \n\t"
       "adcl %[u3], %[sum]    \n\t"
@@ -254,6 +263,13 @@ static inline uint16_t CalculateIpv4NoOptChecksum(const Ipv4 &iph) {
       : [u1] "m"(buf32[1]),
         [u2] "g"(buf32[2] & 0xFFFF),  // skip checksum fields
         [u3] "m"(buf32[3]), [u4] "m"(buf32[4]));
+#else
+  {  // arm64: the same 32-bit one's complement sum (end-around carries) in C
+    uint64_t s_ = static_cast<uint64_t>(sum) + static_cast<uint32_t>(buf32[1]) + static_cast<uint32_t>(buf32[2] & 0xFFFF) + static_cast<uint32_t>(buf32[3]) + static_cast<uint32_t>(buf32[4]);
+    s_ = (s_ & 0xFFFFFFFF) + (s_ >> 32);
+    sum = static_cast<uint32_t>((s_ & 0xFFFFFFFF) + (s_ >> 32));
+  }
+#endif
 
   // 2. reduce to 16-bit unsigned integer and negate
   return FoldChecksum(sum);
@@ -274,6 +290,7 @@ static inline bool VerifyIpv4Checksum(const Ipv4 &iph) {
 
   // Calculate internet checksum, the optimized way is
   // 1. get 32-bit one's complement sum including carrys
+#if defined(__x86_64__)
   asm("addl %[u0], %[sum]   \n\t"
       "adcl %[u1], %[sum]   \n\t"
       "adcl %[u2], %[sum]   \n\t"
@@ -283,6 +300,13 @@ static inline bool VerifyIpv4Checksum(const Ipv4 &iph) {
       : [sum] "+r"(sum)
       : [u0] "m"(buf32[0]), [u1] "m"(buf32[1]), [u2] "m"(buf32[2]),
         [u3] "m"(buf32[3]), [u4] "m"(buf32[4]));
+#else
+  {  // arm64: the same 32-bit one's complement sum (end-around carries) in C
+    uint64_t s_ = static_cast<uint64_t>(sum) + static_cast<uint32_t>(buf32[0]) + static_cast<uint32_t>(buf32[1]) + static_cast<uint32_t>(buf32[2]) + static_cast<uint32_t>(buf32[3]) + static_cast<uint32_t>(buf32[4]);
+    s_ = (s_ & 0xFFFFFFFF) + (s_ >> 32);
+    sum = static_cast<uint32_t>((s_ & 0xFFFFFFFF) + (s_ >> 32));
+  }
+#endif
 
   // 2. reduce to 16-bit unsigned integer and negate
   return FoldChecksum(sum) == 0;
@@ -305,6 +329,7 @@ static inline uint16_t CalculateIpv4Checksum(const Ipv4 &iph) {
 
   // Calculate internet checksum, the optimized way is
   // 1. get 32-bit one's complement sum including carrys
+#if defined(__x86_64__)
   asm("addl %[u0], %[sum]    \n\t"
       "adcl %[u1], %[sum]    \n\t"
       "adcl %[u2], %[sum]    \n\t"
@@ -315,6 +340,13 @@ static inline uint16_t CalculateIpv4Checksum(const Ipv4 &iph) {
       : [u0] "m"(buf32[0]), [u1] "m"(buf32[1]),
         [u2] "g"(buf32[2] & 0xFFFF),  // skip checksum fields
         [u3] "m"(buf32[3]), [u4] "m"(buf32[4]));
+#else
+  {  // arm64: the same 32-bit one's complement sum (end-around carries) in C
+    uint64_t s_ = static_cast<uint64_t>(sum) + static_cast<uint32_t>(buf32[0]) + static_cast<uint32_t>(buf32[1]) + static_cast<uint32_t>(buf32[2] & 0xFFFF) + static_cast<uint32_t>(buf32[3]) + static_cast<uint32_t>(buf32[4]);
+    s_ = (s_ & 0xFFFFFFFF) + (s_ >> 32);
+    sum = static_cast<uint32_t>((s_ & 0xFFFFFFFF) + (s_ >> 32));
+  }
+#endif
 
   // 2. reduce to 16-bit unsigned integer and negate
   return FoldChecksum(sum);
@@ -340,6 +372,7 @@ static inline bool VerifyIpv4UdpChecksum(const Udp &udph, be32_t src_ip,
   uint32_t len = static_cast<uint32_t>(be16_t::swap(udp_len));
 
   // Calculate the checksum of UDP header and pseudo header
+#if defined(__x86_64__)
   asm("addl %[u0], %[sum]      \n\t"
       "adcl %[u1], %[sum]      \n\t"
       "adcl %[src], %[sum]     \n\t"
@@ -350,6 +383,13 @@ static inline bool VerifyIpv4UdpChecksum(const Udp &udph, be32_t src_ip,
       : [sum] "+r"(sum)
       : [u0] "m"(buf32[0]), [u1] "m"(buf32[1]), [src] "r"(src_ip.raw_value()),
         [dst] "r"(dst_ip.raw_value()), [len] "r"(len));
+#else
+  {  // arm64: the same 32-bit one's complement sum (end-around carries) in C
+    uint64_t s_ = static_cast<uint64_t>(sum) + static_cast<uint32_t>(buf32[0]) + static_cast<uint32_t>(buf32[1]) + static_cast<uint32_t>(src_ip.raw_value()) + static_cast<uint32_t>(dst_ip.raw_value()) + static_cast<uint32_t>(len) + 0x1100u;  // imm: the constants the x86 adcl adds
+    s_ = (s_ & 0xFFFFFFFF) + (s_ >> 32);
+    sum = static_cast<uint32_t>((s_ & 0xFFFFFFFF) + (s_ >> 32));
+  }
+#endif
 
   return FoldChecksum(sum) == 0;
 }
@@ -382,6 +422,7 @@ static inline uint16_t CalculateIpv4UdpChecksum(const Udp &udph, be32_t src,
   uint32_t len = static_cast<uint32_t>(be16_t::swap(udp_len));
 
   // Calculate the checksum of UDP header and pseudo header
+#if defined(__x86_64__)
   asm("addl %[u0], %[sum]      \n\t"
       "adcl %[u1], %[sum]      \n\t"
       "adcl %[src], %[sum]     \n\t"
@@ -392,6 +433,13 @@ static inline uint16_t CalculateIpv4UdpChecksum(const Udp &udph, be32_t src,
       : [sum] "+r"(sum)
       : [u0] "m"(buf32[0]), [u1] "g"(buf32[1] & 0xFFFF),  // skip checksum field
         [src] "r"(src.raw_value()), [dst] "r"(dst.raw_value()), [len] "r"(len));
+#else
+  {  // arm64: the same 32-bit one's complement sum (end-around carries) in C
+    uint64_t s_ = static_cast<uint64_t>(sum) + static_cast<uint32_t>(buf32[0]) + static_cast<uint32_t>(buf32[1] & 0xFFFF) + static_cast<uint32_t>(src.raw_value()) + static_cast<uint32_t>(dst.raw_value()) + static_cast<uint32_t>(len) + 0x1100u;  // imm: the constants the x86 adcl adds
+    s_ = (s_ & 0xFFFFFFFF) + (s_ >> 32);
+    sum = static_cast<uint32_t>((s_ & 0xFFFFFFFF) + (s_ >> 32));
+  }
+#endif
 
   // If the result of UDP checksum calculation is 0, return all ones (rfc 768)
   return FoldChecksum(sum) ?: 0xFFFF;
@@ -426,6 +474,7 @@ static inline bool VerifyIpv4TcpChecksum(const Tcp &tcph, be32_t src_ip,
   uint32_t len = static_cast<uint32_t>(be16_t::swap(tcp_len));
 
   // Calculate the checksum of TCP header and pseudo header
+#if defined(__x86_64__)
   asm("addl %[u0], %[sum]      \n\t"
       "adcl %[u1], %[sum]      \n\t"
       "adcl %[u2], %[sum]      \n\t"
@@ -440,6 +489,13 @@ static inline bool VerifyIpv4TcpChecksum(const Tcp &tcph, be32_t src_ip,
       : [u0] "m"(buf32[0]), [u1] "m"(buf32[1]), [u2] "m"(buf32[2]),
         [u3] "m"(buf32[3]), [u4] "m"(buf32[4]), [src] "r"(src_ip.raw_value()),
         [dst] "r"(dst_ip.raw_value()), [len] "r"(len));
+#else
+  {  // arm64: the same 32-bit one's complement sum (end-around carries) in C
+    uint64_t s_ = static_cast<uint64_t>(sum) + static_cast<uint32_t>(buf32[0]) + static_cast<uint32_t>(buf32[1]) + static_cast<uint32_t>(buf32[2]) + static_cast<uint32_t>(buf32[3]) + static_cast<uint32_t>(buf32[4]) + static_cast<uint32_t>(src_ip.raw_value()) + static_cast<uint32_t>(dst_ip.raw_value()) + static_cast<uint32_t>(len) + 0x0600u;  // imm: the constants the x86 adcl adds
+    s_ = (s_ & 0xFFFFFFFF) + (s_ >> 32);
+    sum = static_cast<uint32_t>((s_ & 0xFFFFFFFF) + (s_ >> 32));
+  }
+#endif
 
   return FoldChecksum(sum) == 0;
 }
@@ -474,6 +530,7 @@ static inline uint16_t CalculateIpv4TcpChecksum(const Tcp &tcph, be32_t src,
   uint32_t len = static_cast<uint32_t>(be16_t::swap(tcp_len));
 
   // Calculate the checksum of TCP header and pseudo header
+#if defined(__x86_64__)
   asm("addl %[u0], %[sum]      \n\t"
       "adcl %[u1], %[sum]      \n\t"
       "adcl %[u2], %[sum]      \n\t"
@@ -489,6 +546,13 @@ static inline uint16_t CalculateIpv4TcpChecksum(const Tcp &tcph, be32_t src,
         [u3] "m"(buf32[3]),
         [u4] "g"(buf32[4] >> 16),  // skip checksum field
         [src] "r"(src.raw_value()), [dst] "r"(dst.raw_value()), [len] "r"(len));
+#else
+  {  // arm64: the same 32-bit one's complement sum (end-around carries) in C
+    uint64_t s_ = static_cast<uint64_t>(sum) + static_cast<uint32_t>(buf32[0]) + static_cast<uint32_t>(buf32[1]) + static_cast<uint32_t>(buf32[2]) + static_cast<uint32_t>(buf32[3]) + static_cast<uint32_t>(buf32[4] >> 16) + static_cast<uint32_t>(src.raw_value()) + static_cast<uint32_t>(dst.raw_value()) + static_cast<uint32_t>(len) + 0x0600u;  // imm: the constants the x86 adcl adds
+    s_ = (s_ & 0xFFFFFFFF) + (s_ >> 32);
+    sum = static_cast<uint32_t>((s_ & 0xFFFFFFFF) + (s_ >> 32));
+  }
+#endif
 
   return FoldChecksum(sum);
 }

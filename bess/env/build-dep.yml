@@ -23,7 +23,7 @@
           - libgrpc++-dev
           - libdpdk-dev
           - libgtest-dev
-          - libipsec-mb-dev
+          - "{{ 'libipsec-mb-dev' if ansible_architecture == 'x86_64' else 'libssl-dev' }}"   # Intel IPsec (x86 only)
           - liblzma-dev
           - libnuma-dev
           - libpcap-dev
