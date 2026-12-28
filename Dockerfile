@@ -219,7 +219,7 @@ RUN apt-get update && \
 
 # Stage protoc-gen: Go protobuf plugins. See #1227 for generated binding
 # refresh and drift-check coverage.
-FROM golang:1.27.1-bookworm@sha256:648f440f42a0958804efb24df176f806f9d353b41f1c0627f666428e40310f6b AS protoc-gen
+FROM golang:1.27.5-bookworm@sha256:d545147393d9f53226bb60624f0f53a6173493c9d3eb456ec800e15b9152036e AS protoc-gen
 RUN go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.10 && \
     go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@v1.5.1
 
@@ -250,7 +250,7 @@ RUN mkdir /bess_pb && \
     --python_out=/bess_pb \
     --grpc_python_out=/bess_pb
 
-FROM golang:1.27.1-bookworm@sha256:648f440f42a0958804efb24df176f806f9d353b41f1c0627f666428e40310f6b AS pfcp-build
+FROM golang:1.27.5-bookworm@sha256:d545147393d9f53226bb60624f0f53a6173493c9d3eb456ec800e15b9152036e AS pfcp-build
 ARG GOFLAGS
 # Tossi-libs (go.mod: replace => ../tossi-libs, so /tossi-libs here) is a second input of the build:
 #   docker build --build-context tossilibs=<path to Tossi-libs> --target pfcp ...
